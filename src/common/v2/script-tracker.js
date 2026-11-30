@@ -55,9 +55,13 @@ function getOrCreateInternals (timings) {
     internals = {
       weighedAssetUrls: new Set(),
       widenedAssetUrls: new Set(),
+      ownsFetchWindow: false,
       recordManifestScriptWindow: (start, end) => {
-        if (start) timings.scriptStart = timings.scriptStart > 0 ? Math.min(timings.scriptStart, start) : start
-        if (end) timings.scriptEnd = timings.scriptEnd > 0 ? Math.max(timings.scriptEnd, end) : end
+        /* The first manifest script window replaces the caller script's values; later ones widen it. */
+        if (start) timings.scriptStart = internals.scriptStartOwned ? Math.min(timings.scriptStart, start) : start
+        if (end) timings.scriptEnd = internals.scriptEndOwned ? Math.max(timings.scriptEnd, end) : end
+        if (start) internals.scriptStartOwned = true
+        if (end) internals.scriptEndOwned = true
       }
     }
     timingsInternals.set(timings, internals)
@@ -239,6 +243,16 @@ function entryMatchesUrl (entry, targetUrl) {
  * @param {PerformanceResourceTiming} entry - The performance entry
  */
 function applyPerformanceEntry (timings, entry) {
+  /* Once manifest assets own the fetch window, a late-arriving entry for the caller script contributes weight only,
+     so it cannot drag the window back to the caller's fetch. */
+  if (getOrCreateInternals(timings).ownsFetchWindow) {
+    applyResourceWeight(timings, entry)
+    if (!timings.asset) {
+      timings.asset = entry.name
+      timings.type = entry.initiatorType
+    }
+    return
+  }
   timings.fetchStart = Math.floor(entry.startTime)
   timings.fetchEnd = Math.floor(entry.responseEnd)
   timings.asset = entry.name
@@ -310,7 +324,8 @@ function applyManifestEntry (timings, entry, asset, entryState, timingMethod) {
 
   /* Only the first entry per URL widens timing. A resource referenced more than once is typically re-served from the
      browser cache with a later responseEnd, which would otherwise stretch fetchEnd out to the duplicate's load. */
-  const { widenedAssetUrls } = getOrCreateInternals(timings)
+  const internals = getOrCreateInternals(timings)
+  const { widenedAssetUrls } = internals
   const url = cleanURL(entry.name)
   if (widenedAssetUrls.has(url)) return
   widenedAssetUrls.add(url)
@@ -320,6 +335,13 @@ function applyManifestEntry (timings, entry, asset, entryState, timingMethod) {
   if (widensAllAssets || asset.isScript) {
     const start = Math.floor(entry.startTime)
     const end = Math.floor(entry.responseEnd)
+    /* The first matched manifest asset takes over the window from the calling script (the manifest is the sole
+       source of truth, matching attribution). The caller still counts if the manifest lists it itself. */
+    if (!internals.ownsFetchWindow) {
+      internals.ownsFetchWindow = true
+      timings.fetchStart = 0
+      timings.fetchEnd = 0
+    }
     // fetchStart/fetchEnd default to 0 ("not yet found") -- only fold into the min/max once they're positive,
     // or 0 would permanently win Math.min.
     timings.fetchStart = timings.fetchStart > 0 ? Math.min(timings.fetchStart, start) : start
@@ -499,7 +521,7 @@ export function findScriptTimings (target) {
       'scriptStart',
       timingFactory(() => {
         const ownStart = isCorrelationStale() ? timings.registeredAt : (correlation?.script.start ?? timings.fetchEnd)
-        return manifestScriptStart > 0 ? Math.min(ownStart, manifestScriptStart) : ownStart
+        return manifestScriptStart > 0 ? manifestScriptStart : ownStart
       })
     )
     Object.defineProperty(
@@ -507,7 +529,7 @@ export function findScriptTimings (target) {
       'scriptEnd',
       timingFactory(() => {
         const ownEnd = isCorrelationStale() ? timings.registeredAt : (correlation?.script.end ?? timings.registeredAt)
-        return manifestScriptEnd > 0 ? Math.max(ownEnd, manifestScriptEnd) : ownEnd
+        return manifestScriptEnd > 0 ? manifestScriptEnd : ownEnd
       })
     )
   } catch (error) {

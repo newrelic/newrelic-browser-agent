@@ -55,15 +55,18 @@ function parseArgs (argv) {
   return options
 }
 
+/* Wait before each retry. GitHub 5xx errors on release assets can last several seconds, so the waits are longer than a quick retry. */
+const RETRY_DELAYS_MS = [5000, 15000, 30000]
+
 /**
- * Fetches a URL with a timeout and a few retries so that a transient network error is not reported as a mismatch.
+ * Fetches a URL with a timeout and retries with a growing delay so that a transient network error or 5xx is not reported as a mismatch.
  * @param {string} url
  * @param {RequestInit} [init]
  * @returns {Promise<Response>}
  */
 async function fetchWithRetry (url, init = {}) {
   let lastError
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     try {
       const response = await fetch(url, { ...init, signal: AbortSignal.timeout(30000) })
       if (response.status < 500) return response
@@ -71,7 +74,8 @@ async function fetchWithRetry (url, init = {}) {
     } catch (error) {
       lastError = error
     }
-    await new Promise(resolve => setTimeout(resolve, attempt * 1000))
+    /* No wait after the final attempt; there is nothing left to retry. */
+    if (attempt < RETRY_DELAYS_MS.length) await new Promise(resolve => setTimeout(resolve, RETRY_DELAYS_MS[attempt]))
   }
   throw lastError
 }

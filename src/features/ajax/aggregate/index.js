@@ -5,7 +5,7 @@
 import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { stringify } from '../../../common/util/stringify'
 import { handle } from '../../../common/event-emitter/handle'
-import { setDenyList, shouldCollectEvent } from '../../../common/deny-list/deny-list'
+import { parseDenyListEntry, setDenyList, shouldCollectEvent } from '../../../common/deny-list/deny-list'
 import { FEATURE_NAME, AJAX_ID } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { AggregateBase } from '../../utils/aggregate-base'
@@ -73,7 +73,7 @@ export class Aggregate extends AggregateBase {
     }
 
     if (!shouldCollect) {
-      if (params.hostname && (params.hostname === this.agentRef.info.errorBeacon || params.hostname === this.agentRef.init.proxy?.beacon?.split('/')[0])) {
+      if (params.hostname && this.agentRef.init.ajax.block_internal && this.agentRef.beacons.some(beacon => params.hostname === parseDenyListEntry(beacon).hostname)) {
         // This doesn't make a distinction if the same-domain request is going to a different port or path...
         this.reportSupportabilityMetric('Ajax/Events/Excluded/Agent')
 

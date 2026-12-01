@@ -75,7 +75,7 @@ describe('configure internal beacon deny-list entries', () => {
 
   const buildOpts = (proxyBeacon, ajax = {}) => ({
     init: { proxy: { beacon: proxyBeacon }, ajax },
-    info: { beacon: 'bam.nr-data.net', errorBeacon: 'bam.nr-data.net' },
+    info: { beacon: 'beacon.bam.nr-data.net', errorBeacon: 'bam.nr-data.net' },
     runtime: {}
   })
 
@@ -112,7 +112,7 @@ describe('configure internal beacon deny-list entries', () => {
     const agent = buildAgent()
     configure(agent, buildOpts(undefined), 'test-loader')
 
-    expect(agent.runtime.denyList).toEqual(['bam.nr-data.net/*', 'bam.nr-data.net/*'])
+    expect(agent.runtime.denyList).toEqual(['beacon.bam.nr-data.net/*', 'bam.nr-data.net/*'])
   })
 
   it('wildcards a proxied assets path', () => {

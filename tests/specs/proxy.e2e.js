@@ -101,10 +101,11 @@ describe('Using proxy servers -', () => {
     let ajaxEventsCapture
 
     /**
-     * Loads a page whose agent harvests through the asset server's `/beacon` subpath (forwarded on to the bam server),
-     * fires one ordinary same-host request, and returns the paths of every AjaxRequest event that was harvested.
+     * Loads a page whose agent harvests through the asset server's `/beacon` subpath (forwarded on to the bam server).
+     * The proxy beacon deliberately includes both a port and a subpath, since the agent's own requests must be recognized as such
+     * despite request hostnames never carrying a port.
      */
-    async function loadAndGetAjaxEventPaths (ajaxInit) {
+    async function loadWithProxyBeacon (ajaxInit) {
       const { host, port } = browser.testHandle.assetServerConfig
       const { port: bamPort } = browser.testHandle.bamServerConfig
       await browser.url(await browser.testHandle.assetURL('instrumented.html', {
@@ -119,6 +120,14 @@ describe('Using proxy servers -', () => {
         loader: 'full'
       }))
       await browser.waitForAgentLoad()
+    }
+
+    /**
+     * Loads a proxied page, fires one ordinary same-host request, and returns the paths of every AjaxRequest event
+     * that was harvested.
+     */
+    async function loadAndGetAjaxEventPaths (ajaxInit) {
+      await loadWithProxyBeacon(ajaxInit)
 
       await browser.execute(function () {
         fetch('/health')
@@ -126,6 +135,17 @@ describe('Using proxy servers -', () => {
 
       const harvests = await ajaxEventsCapture.waitForResult({ totalCount: 1, timeout: 15000 })
       return harvests.flatMap(harvest => harvest.request.body).map(event => event.path)
+    }
+
+    /**
+     * Navigates away to flush the page's supportability metrics, and returns the name of every metric harvested.
+     */
+    async function flushAndGetSupportabilityMetricNames () {
+      const [harvests] = await Promise.all([
+        supportabilityMetricsCapture.waitForResult({ timeout: 10000 }),
+        browser.url(await browser.testHandle.assetURL('/'))
+      ])
+      return harvests.flatMap(harvest => harvest.request.body.sm || []).map(metric => metric.params.name)
     }
 
     beforeEach(async () => {
@@ -143,6 +163,30 @@ describe('Using proxy servers -', () => {
       const paths = await loadAndGetAjaxEventPaths({ block_internal: false })
 
       expect(paths.filter(path => path.startsWith('/beacon')).length).toBeGreaterThan(0)
+    })
+
+    it('counts the agent\'s own harvests as excluded agent traffic, not app traffic, when block_internal is true', async () => {
+      await loadWithProxyBeacon({ block_internal: true })
+      await browser.execute(function () {
+        fetch('/health')
+      })
+
+      const metricNames = await flushAndGetSupportabilityMetricNames()
+
+      expect(metricNames).toContain('Ajax/Events/Excluded/Agent')
+      expect(metricNames).not.toContain('Ajax/Events/Excluded/App')
+    })
+
+    it('does not report an excluded ajax supportability metric when block_internal is false', async () => {
+      await loadWithProxyBeacon({ block_internal: false })
+      await browser.execute(function () {
+        fetch('/health')
+      })
+
+      const metricNames = await flushAndGetSupportabilityMetricNames()
+
+      expect(metricNames).not.toContain('Ajax/Events/Excluded/Agent')
+      expect(metricNames).not.toContain('Ajax/Events/Excluded/App')
     })
   })
 })

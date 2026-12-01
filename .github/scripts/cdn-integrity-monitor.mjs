@@ -80,6 +80,35 @@ async function fetchWithRetry (url, init = {}) {
   throw lastError
 }
 
+/*
+ * A 403/404/410 for a file that should exist is urgent, but a brief CDN or S3 hiccup (or a cached 404 from just before an upload)
+ * can produce one that clears within seconds. Such a response is retried a couple of times before it is reported as missing.
+ * The budget is the number of distinct URLs that may be retried per run. A real incident returns many missing files at once;
+ * once the budget is spent nothing more is retried, so the run still finishes and reports them well inside the job timeout.
+ */
+const MISSING_RETRY_DELAYS_MS = [5000, 15000]
+let missingRetryBudget = 20
+
+/**
+ * Like fetchWithRetry, but for a file that is expected to exist: also retries a response that would be reported as missing.
+ * Returns the last response when it is still missing, so the caller reports it as before.
+ * @param {string} url
+ * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
+ */
+async function fetchExpectingPresent (url, init = {}) {
+  for (let retry = 0; ; retry++) {
+    const response = await fetchWithRetry(url, init)
+    if (kindForStatus(response.status) !== 'missing' || retry >= MISSING_RETRY_DELAYS_MS.length) return response
+    if (retry === 0) {
+      if (missingRetryBudget <= 0) return response
+      missingRetryBudget--
+    }
+    await response.body?.cancel()
+    await new Promise(resolve => setTimeout(resolve, MISSING_RETRY_DELAYS_MS[retry]))
+  }
+}
+
 /**
  * Runs async tasks with a bounded number in flight.
  * @template T
@@ -220,7 +249,7 @@ function planHostTasks (planned, hosts, record) {
           const target = `${baseUrl}/${key}`
           const finding = (kind, detail) => ({ check: label, target, kind, detail, version: release.version })
           try {
-            const response = await fetchWithRetry(target)
+            const response = await (pending ? fetchWithRetry : fetchExpectingPresent)(target)
             if (!response.ok) {
               const kind = kindForStatus(response.status)
               record(release.tier, label, { checked: 1, findings: [finding(kind === 'missing' && pending ? 'pending' : kind, `HTTP ${response.status}`)] })
@@ -260,7 +289,8 @@ async function checkAliases (releases, concurrency, unavailableVersions = []) {
       tasks.push(async () => {
         const target = `https://${host}/${alias.key}`
         try {
-          const response = await fetchWithRetry(target)
+          /* Optional aliases are often legitimately absent, so only a required alias is worth retrying when it looks missing. */
+          const response = await (alias.required ? fetchExpectingPresent : fetchWithRetry)(target)
           if (isAbsentStatus(response.status) && !alias.required) return
           checked++
           if (!response.ok) { findings.push({ check: 'aliases', target, kind: kindForStatus(response.status), detail: `HTTP ${response.status}`, alias: alias.key }); return }

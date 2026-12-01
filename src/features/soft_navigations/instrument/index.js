@@ -63,6 +63,7 @@ export class Instrument extends InstrumentBase {
     })
 
     const processUserInteraction = debounce((event) => {
+      if (document.readyState === 'loading') return // document.body is not expected to be defined yet during loading, so only "interactive" or "complete" is considered "legit" user interaction
       if (document.body instanceof Node === false) {
         warn(83, { trigger: event.type, readyState: document.readyState, body: document.body })
         handle(SUPPORTABILITY_METRIC_CHANNEL, [`SoftNav/Interaction/NoBody/${event.type}`], undefined, FEATURE_NAMES.metrics, this.ee)

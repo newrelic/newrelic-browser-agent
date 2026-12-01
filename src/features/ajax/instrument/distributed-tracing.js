@@ -160,7 +160,17 @@ export class DT {
   getMatchers (list) {
     const cache = this.matcherCache
     if (!cache || cache.entries.length !== list.length || list.some((entry, i) => entry !== cache.entries[i])) {
-      this.matcherCache = { entries: list.slice(), matchers: list.map(toMatcher) }
+      /* Each entry is compiled on its own so one bad entry (e.g. a non-string value that makes parseUrl throw) warns
+         and never matches, instead of throwing out of the whole list and disabling every other entry. */
+      const matchers = list.map(entry => {
+        try {
+          return toMatcher(entry)
+        } catch (err) {
+          warn(83, entry)
+          return () => false
+        }
+      })
+      this.matcherCache = { entries: list.slice(), matchers }
     }
     return this.matcherCache.matchers
   }

@@ -6,6 +6,9 @@ import { warn } from '../../../../../src/common/util/console'
 jest.enableAutomock()
 jest.unmock('../../../../../src/features/ajax/instrument/distributed-tracing')
 jest.unmock('../../../../../src/common/deny-list/deny-list')
+/* The manual mock of parseUrl swallows errors, but the real one throws on non-string input. Use the real one so the
+   allowed_origins tests cover what actually happens in production. */
+jest.unmock('../../../../../src/common/url/parse-url')
 
 let agent
 let dtInstance
@@ -514,6 +517,29 @@ describe('allowed_origins wildcard matching', () => {
   test('non-string entries do not throw and do not match', () => {
     expect(() => isAllowed([null, undefined, 123, {}], crossOrigin('a.foo.bar'))).not.toThrow()
     expect(isAllowed([null, undefined, 123, {}], crossOrigin('a.foo.bar'))).toBe(false)
+  })
+
+  test.each([123, {}, true])('a %p entry warns and does not block other valid entries', (badEntry) => {
+    const list = ['https://exact.com', badEntry, 'https://*.foo.bar']
+
+    expect(() => isAllowed(list, crossOrigin('exact.com'))).not.toThrow()
+    expect(isAllowed(list, crossOrigin('exact.com'))).toBe(true)
+    expect(isAllowed(list, crossOrigin('a.foo.bar'))).toBe(true)
+    expect(isAllowed(list, crossOrigin('other.com'))).toBe(false)
+    expect(warn).toHaveBeenCalledWith(83, badEntry)
+  })
+
+  test('a bad entry placed before valid entries does not block them', () => {
+    expect(isAllowed([123, 'https://*.foo.bar'], crossOrigin('a.foo.bar'))).toBe(true)
+  })
+
+  test('a bad entry only warns once, not on every request', () => {
+    agent.init = { distributed_tracing: { enabled: true, allowed_origins: [123, 'https://exact.com'] } }
+
+    dtInstance.isAllowedOrigin(crossOrigin('exact.com'))
+    dtInstance.isAllowedOrigin(crossOrigin('exact.com'))
+
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 
   test('same-origin requests are allowed regardless of the list', () => {

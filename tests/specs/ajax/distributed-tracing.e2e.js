@@ -123,6 +123,18 @@ const testCases = [
     traceContextHeaders: false
   },
   {
+    name: 'default headers on different origin when a malformed entry precedes a matching wildcard entry',
+    configuration: {
+      enabled: true,
+      allowed_origins: []
+    },
+    sameOrigin: false,
+    addRouterToAllowedOrigins: false,
+    buildAllowedOrigins: ({ host, port }) => [123, `http://${wildcardHost(host)}:${port}/`],
+    newrelicHeader: true,
+    traceContextHeaders: false
+  },
+  {
     name: 'trace context headers are added on different origin when the origin matches a wildcard entry',
     configuration: {
       enabled: true,

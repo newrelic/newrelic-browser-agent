@@ -4,8 +4,9 @@
 # The 5 newest releases are checked in full; older releases are checked for their minified loaders only, which keeps
 # each run to a few thousand small requests (see .github/scripts/cdn-integrity-monitor.mjs).
 # Notifications are sent from a separate job so that the checking job needs no secrets.
-# A failure posts to Slack and publishes events to New Relic, where alert conditions page the browser team through
-# PagerDuty, so no PagerDuty credentials live in this repository:
+# A failure publishes events to New Relic, where alert conditions page the browser team through PagerDuty, so no
+# PagerDuty credentials live in this repository. Slack is posted only for urgent findings (or a monitor that failed
+# without reporting); runs with only `unavailable` findings go to New Relic alone:
 #   - BrowserCDNIntegrityFailure: a mismatch, a released file that is no longer served, or a release with no manifest.
 #     Pages immediately.
 #   - BrowserCDNIntegrityCheckError: a check could not complete (timeout, 5xx, or the monitor failed before reporting).
@@ -83,7 +84,11 @@ jobs:
         run: |
           text=":rotating_light: CDN integrity monitor failed: served assets differ from, or could not be checked against, a release manifest. ${RUN_URL}"
           echo "payload=$(jq -cn --arg text "$text" '{text: $text}')" >> "$GITHUB_OUTPUT"
+      # Slack is only for findings that need a human now: a mismatch, a missing file, or a monitor that failed without
+      # reporting anything. A run whose only findings are `unavailable` (for example a transient GitHub 5xx) is recorded
+      # as a BrowserCDNIntegrityCheckError event below, which pages only if it keeps happening.
       - name: Send Slack notification
+        if: ${{ needs.monitor.outputs.failure_count != '' || needs.monitor.outputs.error_count == '' }}
         uses: ./.github/actions/slack-notification
         with:
           browser_agent_dev_channel_url: ${{ secrets.SLACK_BROWSER_AGENT_DEV_WEBHOOK_URL }}

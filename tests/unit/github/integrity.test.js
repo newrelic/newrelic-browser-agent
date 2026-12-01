@@ -1,4 +1,4 @@
-import { isMinifiedLoader, planChecks, planAliases, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus, RELEASE_GRACE_MS } from '../../../.github/actions/shared-utils/integrity'
+import { isMinifiedLoader, planChecks, planAliases, aliasMayPointAt, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus, RELEASE_GRACE_MS } from '../../../.github/actions/shared-utils/integrity'
 
 /**
  * Builds a release as the monitor sees it: a version and the keys of its integrity manifest.
@@ -291,5 +291,36 @@ describe('isPipelineActive', () => {
 
   test('is false when there is no run', () => {
     expect(isPipelineActive(undefined)).toBe(false)
+  })
+})
+
+describe('aliasMayPointAt', () => {
+  test('lets -current point at any release', () => {
+    expect(aliasMayPointAt('current', '1.237.1')).toBe(true)
+    expect(aliasMayPointAt('current', '2.0.0')).toBe(true)
+  })
+
+  test('lets 1.x.x point at any 1.x release only', () => {
+    expect(aliasMayPointAt('1.x.x', '1.237.1')).toBe(true)
+    expect(aliasMayPointAt('1.x.x', '2.0.0')).toBe(false)
+  })
+
+  test('lets a minor-line alias point only at releases of that line', () => {
+    expect(aliasMayPointAt('1.237.x', '1.237.1')).toBe(true)
+    expect(aliasMayPointAt('1.237.x', '1.312.0')).toBe(false)
+    expect(aliasMayPointAt('1.23.x', '1.237.1')).toBe(false)
+  })
+
+  test('never matches a version that is not major.minor.patch', () => {
+    expect(aliasMayPointAt('current', '1216')).toBe(false)
+  })
+})
+
+describe('planAliases alias group name', () => {
+  test('records the group each alias belongs to', () => {
+    const release = { version: '1.2.0', manifest: { files: { 'nr-loader-rum-1.2.0.min.js': { sha384: 'sha384-a' } } } }
+    const names = planAliases([release]).map(p => p.name).sort()
+
+    expect(names).toEqual(['1.2.x', '1.x.x', 'current'])
   })
 })

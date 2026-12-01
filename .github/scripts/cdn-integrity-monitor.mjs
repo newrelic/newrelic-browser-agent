@@ -29,7 +29,7 @@
  * verification. Exits 1 when any check finds a mismatch or cannot be completed, 0 otherwise.
  */
 import { readFile, appendFile } from 'node:fs/promises'
-import { sha384, matchesManifest, planChecks, planAliases, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus } from '../actions/shared-utils/integrity.js'
+import { sha384, matchesManifest, planChecks, planAliases, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus, aliasMayPointAt } from '../actions/shared-utils/integrity.js'
 
 const EDGE_HOSTS = ['js-agent.newrelic.com', 'staging-js-agent.newrelic.com']
 const ORIGIN_HOST = 'nr-browser-agent.s3.amazonaws.com'
@@ -149,12 +149,13 @@ async function listPublishRuns (repo) {
  * and the rest are still checked. A release whose publish pipeline is still running is reported as unavailable instead of missing, because
  * the manifest is attached late in that pipeline, after a manual approval.
  * @param {ReturnType<typeof parseArgs>} options
- * @returns {Promise<{found: Array<{version: string, pending?: boolean, manifest: {files: Record<string, {sha384: string}>}}>, skipped: string[], findings: Finding[]}>} found is sorted newest version first; skipped lists the tags of releases that could not be checked.
+ * @returns {Promise<{found: Array<{version: string, pending?: boolean, manifest: {files: Record<string, {sha384: string}>}}>, skipped: string[], findings: Finding[], unavailableVersions: string[]}>} found is sorted newest version first; skipped lists the tags of releases that could not be checked; unavailableVersions lists the versions whose manifest exists but could not be downloaded.
  */
 async function discoverManifests (options) {
   const withManifest = []
   const skipped = []
   const findings = []
+  const unavailableVersions = []
   const runs = await listPublishRuns(options.repo)
   /* With the runs listed, a release is pending while its run is going; a tag with no run yet is just-published if it is recent. */
   const isPending = release => runs?.has(release.tag_name) ? isPipelineActive(runs.get(release.tag_name)) : isWithinGrace(release.published_at)
@@ -183,6 +184,7 @@ async function discoverManifests (options) {
       return { version, pending, manifest: await download.json() }
     } catch (error) {
       skipped.push(release.tag_name)
+      unavailableVersions.push(version)
       findings.push({ check: 'manifests', target: release.tag_name, kind: 'unavailable', detail: `could not download ${MANIFEST_ASSET}: ${describeError(error)}`, version })
       return null
     }
@@ -190,7 +192,7 @@ async function discoverManifests (options) {
   /* Releases come back in GitHub's creation order, but the tiers are assigned by version, so sort by it. */
   const found = sortReleasesNewestFirst(downloaded.filter(Boolean))
   console.log(`Found ${found.length} release manifest(s); ${skipped.length} release(s) could not be checked.`)
-  return { found, skipped, findings }
+  return { found, skipped, findings, unavailableVersions }
 }
 
 /**
@@ -240,11 +242,16 @@ function planHostTasks (planned, hosts, record) {
 /**
  * Checks the mutable alias loaders (`-current`, `1.x.x`, `1.NNN.x`) on every host. An alias must serve the same bytes as
  * the loader of a release it may point at, so a rollback within range passes and anything else is a mismatch.
+ * A release whose manifest could not be downloaded is not in `releases`, so an alias that serves it would match nothing
+ * and look tampered with. When the alias could point at such a release, content matching none of the known releases is
+ * reported as unavailable (the comparison is incomplete) instead of as a mismatch. The next run, with the manifest
+ * available, reports a real mismatch.
  * @param {Array<{version: string, manifest: object}>} releases
  * @param {number} concurrency
+ * @param {string[]} [unavailableVersions] Versions whose manifest could not be downloaded.
  * @returns {Promise<{checked: number, findings: Finding[]}>}
  */
-async function checkAliases (releases, concurrency) {
+async function checkAliases (releases, concurrency, unavailableVersions = []) {
   const findings = []
   let checked = 0
   const tasks = []
@@ -258,7 +265,9 @@ async function checkAliases (releases, concurrency) {
           checked++
           if (!response.ok) { findings.push({ check: 'aliases', target, kind: kindForStatus(response.status), detail: `HTTP ${response.status}`, alias: alias.key }); return }
           if (!alias.digests.includes(sha384(await response.arrayBuffer()))) {
-            findings.push({ check: 'aliases', target, kind: 'mismatch', detail: 'content matches none of the releases this alias may point at', alias: alias.key })
+            const unchecked = unavailableVersions.filter(version => aliasMayPointAt(alias.name, version))
+            if (unchecked.length) findings.push({ check: 'aliases', target, kind: 'unavailable', detail: `content matches none of the releases checked, and the manifest of ${unchecked.join(', ')} (which this alias may point at) could not be downloaded`, alias: alias.key })
+            else findings.push({ check: 'aliases', target, kind: 'mismatch', detail: 'content matches none of the releases this alias may point at', alias: alias.key })
           }
         } catch (error) {
           checked++
@@ -274,6 +283,7 @@ async function checkAliases (releases, concurrency) {
 const options = parseArgs(process.argv.slice(2))
 let skipped = []
 let discoveryFindings = []
+let unavailableVersions = []
 let releases
 if (options.manifests.length) {
   releases = await Promise.all(options.manifests.map(async path => {
@@ -281,7 +291,7 @@ if (options.manifests.length) {
     return { version: String(manifest.version).replace(/^v/, ''), manifest }
   }))
 } else {
-  ({ found: releases, skipped, findings: discoveryFindings } = await discoverManifests(options))
+  ({ found: releases, skipped, findings: discoveryFindings, unavailableVersions } = await discoverManifests(options))
 }
 
 if (!releases.length && !skipped.length && !discoveryFindings.length) {
@@ -314,7 +324,7 @@ console.log(`\nChecking ${planned.length} release(s) on ${EDGE_HOSTS.length + 1}
 const hosts = [...EDGE_HOSTS.map(host => ({ label: `edge ${host}`, baseUrl: `https://${host}` })), { label: 's3 origin', baseUrl: `https://${ORIGIN_HOST}` }]
 await pool(planHostTasks(planned, hosts, record), options.concurrency)
 console.log('\nChecking alias loaders')
-record('aliases', 'alias loaders', await checkAliases(releases, options.concurrency))
+record('aliases', 'alias loaders', await checkAliases(releases, options.concurrency, unavailableVersions))
 /*
  * A manifested release with nothing to check (for example the loader pattern stopped matching its file names) would
  * otherwise go unmonitored without anyone noticing, so it is reported as a finding.

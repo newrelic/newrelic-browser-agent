@@ -78,7 +78,23 @@ export function planChecks (releases, fullCount, include = '') {
  * @property {string} key Alias file name, e.g. `nr-loader-spa-1.230.x.min.js`.
  * @property {boolean} required Whether the alias is expected to exist. A missing optional alias is skipped, not reported.
  * @property {string[]} digests Digests the alias may legitimately serve: the same loader from each release it can point at.
+ * @property {string} name The alias group: `current`, `1.x.x`, or a minor line such as `1.230.x`.
  */
+
+/**
+ * Whether a release is one an alias group may point at: `current` any release, `1.x.x` any 1.x release, `1.NNN.x` any
+ * release of that line. Used to tell whether an alias could be serving a release the monitor has no manifest for.
+ * @param {string} name The alias group, as in PlannedAlias.name.
+ * @param {string} version A release version such as `1.237.1`.
+ * @returns {boolean}
+ */
+export function aliasMayPointAt (name, version) {
+  const match = SEMVER.exec(version)
+  if (!match) return false
+  if (name === 'current') return true
+  if (name === '1.x.x') return match[1] === '1'
+  return name === `${match[1]}.${match[2]}.x`
+}
 
 /*
  * Mutable aliases customers can load instead of a pinned version: `-current`, `1.x.x` (latest 1.x) and `1.NNN.x` (latest
@@ -119,7 +135,7 @@ export function planAliases (releases) {
       if (!digests.length) continue
       /* Only the unsuffixed loaders are guaranteed to have current and 1.x.x aliases; every other alias may legitimately not exist. */
       const required = (name === 'current' || name === '1.x.x') && !base.endsWith('-polyfills')
-      plans.push({ key, required, digests: [...new Set(digests)] })
+      plans.push({ key, required, digests: [...new Set(digests)], name })
     }
   }
   return plans

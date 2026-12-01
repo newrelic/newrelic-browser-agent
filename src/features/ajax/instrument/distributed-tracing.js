@@ -34,7 +34,7 @@ function toMatcher (entry) {
   const parts = WILDCARD_ORIGIN.exec(value)
   // a host made only of wildcards and dots (`*`, `*.*`) would allow every origin
   if (!parts || !parts[2].replace(/[*.]/g, '')) {
-    warn(83, entry)
+    warn(84, entry)
     return () => false
   }
 
@@ -166,7 +166,7 @@ export class DT {
         try {
           return toMatcher(entry)
         } catch (err) {
-          warn(83, entry)
+          warn(84, entry)
           return () => false
         }
       })

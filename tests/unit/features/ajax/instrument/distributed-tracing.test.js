@@ -479,7 +479,7 @@ describe('allowed_origins wildcard matching', () => {
   ])('invalid wildcard entry %s warns and allows nothing', (entry) => {
     expect(isAllowed([entry], crossOrigin('a.foo.bar'))).toBe(false)
     expect(isAllowed([entry], crossOrigin('a.b.c'))).toBe(false)
-    expect(warn).toHaveBeenCalledWith(83, entry)
+    expect(warn).toHaveBeenCalledWith(84, entry)
   })
 
   test('an invalid wildcard entry only warns once, not on every request', () => {
@@ -526,7 +526,7 @@ describe('allowed_origins wildcard matching', () => {
     expect(isAllowed(list, crossOrigin('exact.com'))).toBe(true)
     expect(isAllowed(list, crossOrigin('a.foo.bar'))).toBe(true)
     expect(isAllowed(list, crossOrigin('other.com'))).toBe(false)
-    expect(warn).toHaveBeenCalledWith(83, badEntry)
+    expect(warn).toHaveBeenCalledWith(84, badEntry)
   })
 
   test('a bad entry placed before valid entries does not block them', () => {

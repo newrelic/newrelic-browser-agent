@@ -397,19 +397,115 @@ function getIxnContext (ixn) {
   return ixn[contextId]
 }
 
-test('.interaction without a document.body still creates the api ixn, but skips the dom observer', () => {
+/*
+  The api wrapper (setupAPI) swallows anything a handler throws and returns undefined, so "does not throw" is invisible
+  unless each chained call's return value is asserted too.
+*/
+function mockNullBody () {
   bodySpy = jest.spyOn(document, 'body', 'get').mockReturnValue(null)
+}
+
+test('.interaction without a document.body does not create an api ixn or observe the dom', () => {
+  mockNullBody()
   jest.spyOn(softNavAggregate.domObserver, 'observe')
+  jest.spyOn(softNavAggregate, 'setClosureHandlers')
   jest.spyOn(softNavAggregate, 'reportSupportabilityMetric')
 
   const ixn = mainAgent.interaction()
 
-  expect(softNavAggregate.domObserver.observe).not.toHaveBeenCalled()
-  expect(softNavAggregate.reportSupportabilityMetric).toHaveBeenCalledWith('SoftNav/Interaction/NoBody/api')
   expect(ixn).toBeDefined() // the api wrapper returns undefined if the handler threw
+  expect(softNavAggregate.interactionInProgress).toBeNull()
+  expect(getIxnContext(ixn).associatedInteraction).toBeFalsy()
+  expect(softNavAggregate.domObserver.observe).not.toHaveBeenCalled()
+  expect(softNavAggregate.setClosureHandlers).not.toHaveBeenCalled()
+  expect(softNavAggregate.reportSupportabilityMetric).toHaveBeenCalledWith('SoftNav/Interaction/NoBody/api')
+})
+
+test('.interaction with waitForEnd and without a document.body does not throw', () => {
+  mockNullBody()
+
+  const ixn = mainAgent.interaction({ waitForEnd: true })
+
+  expect(ixn).toBeDefined()
+  expect(getIxnContext(ixn).associatedInteraction).toBeFalsy() // the waitForEnd guard must leave the handle unattached
+  expect(softNavAggregate.interactionInProgress).toBeNull()
+})
+
+test.each([
+  ['setName', ['name', 'custom-trigger']],
+  ['setAttribute', ['key', 'value']],
+  ['actionText', ['text']],
+  ['save', []],
+  ['ignore', []],
+  ['end', []],
+  ['onEnd', [jest.fn()]],
+  ['getContext', [jest.fn()]]
+])('.%s on an ixn handle created without a document.body is a no-op that returns the handle', (method, args) => {
+  mockNullBody()
+  const ixn = mainAgent.interaction()
+  expect(ixn).toBeDefined()
+
+  expect(ixn[method](...args)).toBe(ixn) // undefined here means the aggregate handler threw and the wrapper swallowed it
+  jest.advanceTimersByTime(1) // getContext defers its callback with setTimeout 0
+  expect(getIxnContext(ixn).associatedInteraction).toBeFalsy()
+  expect(softNavAggregate.interactionInProgress).toBeNull()
+})
+
+test('the whole chain on an ixn handle created without a document.body does not throw', () => {
+  mockNullBody()
+
+  const ixn = mainAgent.interaction()
+    .setName('name')
+    .setAttribute('key', 'value')
+    .actionText('text')
+    .save()
+    .ignore()
+    .end()
+
+  expect(ixn).toBeDefined()
+  expect(getIxnContext(ixn).associatedInteraction).toBeFalsy()
+  expect(softNavAggregate.interactionInProgress).toBeNull()
+})
+
+test('onEnd and getContext callbacks are never invoked for an ixn handle created without a document.body', () => {
+  mockNullBody()
+  const onEndCb = jest.fn()
+  const getContextCb = jest.fn()
+
+  mainAgent.interaction().onEnd(onEndCb).getContext(getContextCb).end()
+  jest.advanceTimersByTime(1)
+
+  expect(onEndCb).not.toHaveBeenCalled()
+  expect(getContextCb).not.toHaveBeenCalled()
+})
+
+test('.interaction once document.body is back creates a normal api ixn, unaffected by an earlier no-body call', () => {
+  mockNullBody()
+  const noBodyIxn = mainAgent.interaction()
+  bodySpy.mockRestore()
+  bodySpy = undefined
+
+  const ixn = mainAgent.interaction()
+
   expect(softNavAggregate.interactionInProgress.trigger).toEqual('api')
   expect(getIxnContext(ixn).associatedInteraction).toBe(softNavAggregate.interactionInProgress)
+  expect(getIxnContext(noBodyIxn).associatedInteraction).toBeFalsy() // the earlier handle stays inert; it is not retroactively attached
 
-  ixn.end()
-  expect(softNavAggregate.interactionInProgress).toBeNull() // the api ixn must not be left stuck open, which would block UI soft navs
+  expect(ixn.end()).toBe(ixn)
+  expect(softNavAggregate.interactionInProgress).toBeNull()
+})
+
+test('.interaction without a document.body still attaches to an ixn already in progress', () => {
+  softNavAggregate.ee.emit('newUIEvent', [{ type: 'submit', timeStamp: 12 }])
+  const uiIxn = softNavAggregate.interactionInProgress
+  expect(uiIxn).toBeTruthy()
+  mockNullBody()
+  jest.spyOn(softNavAggregate, 'reportSupportabilityMetric')
+
+  const ixn = mainAgent.interaction()
+
+  expect(getIxnContext(ixn).associatedInteraction).toBe(uiIxn) // the body check is only reached when a new ixn would be created
+  expect(softNavAggregate.reportSupportabilityMetric).not.toHaveBeenCalledWith('SoftNav/Interaction/NoBody/api')
+  expect(ixn.setAttribute('key', 'value')).toBe(ixn)
+  expect(uiIxn.customAttributes.key).toEqual('value')
 })

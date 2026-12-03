@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2020 New Relic Corporation.
+  PDX-License-Identifier: Apache-2.0
+-->
+<html>
+  <head>
+    <title>MFE one-app timing repro</title>
+    {init} {config}
+    <script>
+      NREUM.init.feature_flags = ['register']
+    </script>
+    <script src="/build/nr-loader-full.min.js"></script>
+    <style>
+      body { font-family: monospace; margin: 1.5rem; }
+      table { border-collapse: collapse; margin: .5rem 0 1rem; }
+      td, th { border: 1px solid #aaa; padding: 2px 8px; text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      .bad { color: #b00020; font-weight: bold; }
+      .ok { color: #1b7f3b; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <h3>Repro: shell script registers an MFE it opens later</h3>
+    <p>
+      Query params: <code>delay</code> ms before the MFE opens automatically (default 5000, use 60000 for the
+      reported case; <code>0</code> = wait for the button), <code>method</code> = entry | scripts | all (default all).
+    </p>
+    <p>Config: <span id="config"></span> &nbsp; <button id="open">Open Dashboards now</button></p>
+    <div id="dashboards-marker">Dashboards MFE not opened yet</div>
+
+    <h4>MicroFrontEndTiming values (from the agent, refreshed live)</h4>
+    <div id="timings">waiting for the MFE to open...</div>
+    <h4>Raw resource timings (what the browser measured)</h4>
+    <div id="resources"></div>
+
+    <!-- the shell is fetched at page start, like one-app in the report -->
+    <script src="./js/mfe/mfe-one-app.js"></script>
+    <script>
+      const params = new URLSearchParams(location.search)
+      const delay = params.has('delay') ? Number(params.get('delay')) : 5000
+      const method = params.get('method') || 'all'
+      document.getElementById('config').textContent = 'delay=' + delay + 'ms, timingMethod=' + method
+
+      let opened = false
+      function openDashboards () {
+        if (opened) return
+        opened = true
+        document.getElementById('dashboards-marker').textContent = 'Dashboards MFE opened at ' + Math.round(performance.now()) + 'ms'
+        window.dashboardsApi = window.oneApp.openMFE({
+          id: 'dashboards',
+          name: 'Dashboards',
+          files: ['mfe-dashboards.js', 'mfe-dashboards.css'],
+          timingMethod: method === 'entry' ? undefined : method
+        })
+      }
+      document.getElementById('open').addEventListener('click', openDashboards)
+      if (delay > 0) setTimeout(openDashboards, delay)
+
+      const row = (cells, tag = 'td') => '<tr>' + cells.map(c => '<' + tag + '>' + c + '</' + tag + '>').join('') + '</tr>'
+
+      function render () {
+        const agent = Object.values(newrelic.initializedAgents || {})[0]
+        const entity = agent && agent.runtime.registeredEntities.find(e => e.metadata.target.id === 'dashboards')
+        const resources = performance.getEntriesByType('resource')
+          .filter(e => /mfe-one-app|mfe-dashboards/.test(e.name))
+        document.getElementById('resources').innerHTML = '<table>' + row(['file', 'startTime', 'responseEnd', 'duration'], 'th') +
+          resources.map(e => row([e.name.split('/').pop().split('?')[0], Math.floor(e.startTime), Math.floor(e.responseEnd), Math.floor(e.responseEnd - e.startTime)])).join('') + '</table>'
+
+        if (!entity) return
+        const t = entity.metadata.timings
+        const timeToFetch = t.fetchEnd - t.fetchStart
+        const mfe = resources.filter(e => /mfe-dashboards/.test(e.name))
+        const mfeSpan = mfe.length ? Math.floor(Math.max(...mfe.map(e => e.responseEnd)) - Math.min(...mfe.map(e => e.startTime))) : undefined
+        const inflated = mfeSpan !== undefined && timeToFetch > mfeSpan + 1000
+        document.getElementById('timings').innerHTML = '<table>' +
+          row(['field', 'value (ms)'], 'th') +
+          ['fetchStart', 'fetchEnd', 'scriptStart', 'scriptEnd', 'registeredAt', 'totalWeight'].map(k => row([k, Math.floor(t[k])])).join('') +
+          row(['timeToFetch (fetchEnd - fetchStart)', '<span class="' + (inflated ? 'bad' : 'ok') + '">' + timeToFetch + '</span>']) +
+          row(['MFE files actual span', mfeSpan]) +
+          row(['asset (anchor)', t.asset ? String(t.asset).split('/').pop().split('?')[0] : '(none)']) +
+          '</table>' +
+          (inflated ? '<p class="bad">timeToFetch is much larger than the MFE files\' real span: the shell script is still in the window.</p>' : '<p class="ok">timeToFetch matches the MFE files\' own span.</p>')
+      }
+      setInterval(render, 500)
+    </script>
+  </body>
+</html>

@@ -1368,19 +1368,15 @@ init@https://cdn.example.com/gecko-app.js:20:10`
       expect(timings.scriptEnd).toBe(500)
     })
 
-    test('scriptEnd stays live after a manifest asset widens it -- a later, larger completion of the entry script\'s own correlation is not lost', async () => {
-      // Regression test: timings.scriptStart/scriptEnd (as produced by findScriptTimings) are timingFactory get/set
-      // properties backed by a live lookup off the entry script's own correlation. The manifest-widening tests
-      // above hand-build a plain `timings` object, which never exercises that getter/setter machinery at all --
-      // this test goes through the real findScriptTimings() so it actually catches the case where assigning
-      // timings.scriptEnd during manifest widening would otherwise permanently pin an override and silence any
-      // later increase in the entry script's own live value.
+    test('scriptEnd replaces the entry script\'s window with the manifest\'s, and stays live as the manifest asset completes later', async () => {
+      /* timings.scriptStart/scriptEnd (as produced by findScriptTimings) are timingFactory get/set properties backed
+         by a live lookup. The manifest-widening tests above hand-build a plain `timings` object, which never
+         exercises that getter machinery -- this goes through the real findScriptTimings(). The manifest is the sole
+         source of truth, so the entry script's own (later, larger) completion must not stretch the window. */
       const manifestModule = await import('../../../../src/common/v2/manifest')
       const correlationModule = await import('../../../../src/common/v2/script-correlation')
       const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'sibling.js' }] })
 
-      // Entry script has fetched but not finished executing yet (no dom.end resolved) when register() is called --
-      // its correlation is created via the same PerformanceObserver bookkeeping production code relies on.
       const entryResourceEntry = { name: 'https://cdn.example.com/entry.js', initiatorType: 'script', startTime: 50, responseEnd: 50 }
       performanceObserverCallback({ getEntries: () => [entryResourceEntry] })
 
@@ -1402,14 +1398,12 @@ init@https://cdn.example.com/gecko-app.js:20:10`
       ])
 
       scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'scripts' })
-      expect(timings.scriptEnd).toBe(120) // widened by the manifest asset's own (larger) window
+      expect(timings.scriptEnd).toBe(120)
 
-      // The entry script's own DOM load event fires afterward, resolving to a value larger than the manifest
-      // asset's. Pre-fix, timings.scriptEnd would have been permanently pinned at 120 the moment the manifest
-      // asset widened it above, silencing this later, larger value entirely.
+      // The entry script's own DOM load event fires afterward with a larger value -- it must not widen the window.
       const entryCorrelation = scriptTrackerModule.findCorrelation('https://cdn.example.com/entry.js')
       entryCorrelation.dom.end = 300
-      expect(timings.scriptEnd).toBe(300)
+      expect(timings.scriptEnd).toBe(120)
     })
 
     test('widens scriptStart/scriptEnd from a manifest asset even when the registering script itself is inline', async () => {
@@ -1613,6 +1607,110 @@ init@https://cdn.example.com/gecko-app.js:20:10`
       scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'all' })
 
       expect(timings.renderBlocking).toBeUndefined()
+    })
+
+    describe('registrar scenario (caller script is not part of the manifest)', () => {
+      /* Resource entries only for 'resource' -- the agent also reads 'navigation' from the same API. */
+      const mockResources = (entries) => {
+        global.performance.getEntriesByType = jest.fn((type) => (type === 'resource' ? entries : []))
+      }
+      const registrarStack = () => `Error
+    at findScriptTimings (${scriptTrackerModule.thisFile}:1:1)
+    at Object.register (${scriptTrackerModule.thisFile}:5:10)
+    at main (https://cdn.example.com/one-app.js:15:20)`
+
+      beforeEach(() => {
+        mockNavigationEntry = { name: 'https://example.com/' }
+        mockStack = registrarStack()
+        // The registrar was fetched at the very start of the page; the MFE's files load about a minute later.
+        performanceObserverCallback({ getEntries: () => [{ name: 'https://cdn.example.com/one-app.js', initiatorType: 'script', startTime: 396, responseEnd: 500, transferSize: 1000 }] })
+        mockResources([
+          { name: 'https://cdn.example.com/one-app.js', initiatorType: 'script', startTime: 396, responseEnd: 500, transferSize: 1000 },
+          { name: 'https://cdn.example.com/dashboards.js', initiatorType: 'script', startTime: 60357, responseEnd: 60400, transferSize: 200 },
+          { name: 'https://cdn.example.com/dashboards.css', initiatorType: 'link', startTime: 60380, responseEnd: 60448, transferSize: 50 }
+        ])
+      })
+
+      test.each(['scripts', 'all'])('fetch window comes only from the manifest assets when timingMethod is "%s"', async (timingMethod) => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'dashboards.js' }, { matcher: 'dashboards.css' }] })
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        expect(timings.fetchStart).toBe(396) // baseline before the manifest is applied
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod })
+
+        expect(timings.fetchStart).toBe(60357)
+        expect(timings.fetchEnd).toBe(timingMethod === 'all' ? 60448 : 60400)
+      })
+
+      test('script window comes only from the manifest script assets', async () => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const correlationModule = await import('../../../../src/common/v2/script-correlation')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'dashboards.js' }] })
+
+        const registrarCorrelation = scriptTrackerModule.findCorrelation('https://cdn.example.com/one-app.js')
+        registrarCorrelation.dom.start = 400
+        registrarCorrelation.dom.end = 450
+        const mfeCorrelation = new correlationModule.ScriptCorrelation('https://cdn.example.com/dashboards.js')
+        mfeCorrelation.dom.start = 60401
+        mfeCorrelation.dom.end = 60440
+        scriptTrackerModule.scriptCorrelations.set('https://cdn.example.com/dashboards.js', mfeCorrelation)
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'scripts' })
+
+        expect(timings.scriptStart).toBe(60401)
+        expect(timings.scriptEnd).toBe(60440)
+      })
+
+      test('a late-arriving entry for the registrar does not pull the fetch window back', async () => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'dashboards.js' }] })
+        // register() runs before the registrar's own resource entry is available
+        mockResources([
+          { name: 'https://cdn.example.com/dashboards.js', initiatorType: 'script', startTime: 60357, responseEnd: 60400, transferSize: 200 }
+        ])
+        scriptTrackerModule.scriptCorrelations.delete('https://cdn.example.com/one-app.js')
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'scripts' })
+        performanceObserverCallback({ getEntries: () => [{ name: 'https://cdn.example.com/one-app.js', initiatorType: 'script', startTime: 396, responseEnd: 500, transferSize: 1000 }] })
+
+        expect(timings.fetchStart).toBe(60357)
+        expect(timings.fetchEnd).toBe(60400)
+      })
+
+      test('falls back to the caller script when no manifest asset matches any resource', async () => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'never-loaded.js' }] })
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'all' })
+
+        expect(timings.fetchStart).toBe(396)
+        expect(timings.fetchEnd).toBe(500)
+      })
+
+      test('the caller script still contributes when the manifest lists it', async () => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'one-app.js' }, { matcher: 'dashboards.js' }] })
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'scripts' })
+
+        expect(timings.fetchStart).toBe(396)
+        expect(timings.fetchEnd).toBe(60400)
+      })
+
+      test('still weighs the caller script once, alongside the manifest assets', async () => {
+        const manifestModule = await import('../../../../src/common/v2/manifest')
+        const parsedManifest = manifestModule.parseManifest({ assets: [{ matcher: 'dashboards.js' }] })
+
+        const timings = scriptTrackerModule.findScriptTimings({ id: 'dashboards' })
+        scriptTrackerModule.applyManifestTimings(timings, { manifest: parsedManifest, timingMethod: 'scripts' })
+
+        expect(timings.totalWeight).toBe(1200)
+      })
     })
   })
 

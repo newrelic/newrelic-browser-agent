@@ -168,3 +168,5 @@
 `Entities were detected that share an ID with different names - This can cause your entity's name to change unexpectedly.`
 ### 83
 `Invalid browser interaction detected, missing document.body`
+### 84
+`An invalid entry was provided in distributed_tracing.allowed_origins and will be ignored.`

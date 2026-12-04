@@ -5,6 +5,57 @@
       "changes": [
         {
           "type": "fix",
+          "sha": "16184228f9d50593fd685c65f5874655762ed95a",
+          "message": "exclude registrar script from manifest timing window",
+          "issues": [
+            "1957"
+          ],
+          "scope": "register"
+        },
+        {
+          "type": "feat",
+          "sha": "a224f6795181eae338083566de74aeb06702bcf4",
+          "message": "support wildcards in distributed tracing allowed_origins",
+          "issues": [
+            "1915"
+          ]
+        },
+        {
+          "type": "fix",
+          "sha": "2370dc7be79f2fd94b2342bc5da47773ca9e07a2",
+          "message": "handle missing FileReader when classifying event origins",
+          "issues": [
+            "1958"
+          ]
+        },
+        {
+          "type": "fix",
+          "sha": "19429b994f669084da2ef9a0b1523900b6549755",
+          "message": "Remove stale visibilitychange listeners on session reset",
+          "issues": [
+            "1955"
+          ]
+        },
+        {
+          "type": "feat",
+          "sha": "bbe4539a2df5fbdf5671419a237736d684fef82f",
+          "message": "report server-corrected timestamps",
+          "issues": [
+            "1881"
+          ],
+          "scope": "page_view_timing"
+        }
+      ],
+      "version": "1.325.0",
+      "language": "JAVASCRIPT",
+      "artifactName": "@newrelic/browser-agent",
+      "id": "d87d7f05-5af8-4995-bbc6-c0aa507e8b72",
+      "createTime": "2026-12-04T00:30:27.039Z"
+    },
+    {
+      "changes": [
+        {
+          "type": "fix",
           "sha": "f2129deb18e25a7efc8ffc8993617c7e531141ba",
           "message": "correct hasMeta/hasSnapshot flags on session replay harvests",
           "issues": [
@@ -4400,5 +4451,5 @@
       "createTime": "2023-05-08T21:11:35.144Z"
     }
   ],
-  "updateTime": "2026-10-26T16:53:23.552Z"
+  "updateTime": "2026-12-04T00:30:27.039Z"
 }

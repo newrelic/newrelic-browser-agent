@@ -1,7 +1,7 @@
 import { JSONPath } from 'jsonpath-plus'
 import { decodeAttributes, srConfig, testExpectedReplay } from '../util/helpers'
 import { supportsInliningCrossOriginStylesheets } from '../../../tools/browser-matcher/common-matchers.mjs'
-import { testBlobReplayRequest, testRumRequest, testSessionReplaySnapshotRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { testBlobReplayRequest, testConnectRequest, testSessionReplaySnapshotRequest } from '../../../tools/testing-server/utils/expect-tests'
 
 describe('Session Replay Payload Validation', () => {
   let sessionReplaysCapture
@@ -15,16 +15,16 @@ describe('Session Replay Payload Validation', () => {
     await browser.destroyAgentSession()
   })
 
-  it('should use rumResponse agent metadata', async () => {
-    const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testRumRequest })
-    const [rumHarvests, sessionReplayHarvests] = await Promise.all([
-      rumCapture.waitForResult({ totalCount: 1 }),
+  it('should use connect response agent metadata', async () => {
+    const connectCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testConnectRequest })
+    const [connectHarvests, sessionReplayHarvests] = await Promise.all([
+      connectCapture.waitForResult({ totalCount: 1 }),
       sessionReplaysCapture.waitForResult({ totalCount: 1 }),
       browser.url(await browser.testHandle.assetURL('rrweb-instrumented.html', srConfig()))
         .then(() => browser.waitForAgentLoad())
     ])
 
-    const agentMetadata = JSON.parse(rumHarvests[0].reply.body).app
+    const agentMetadata = JSON.parse(connectHarvests[0].reply.body).app
     testExpectedReplay({ data: sessionReplayHarvests[0].request, entityGuid: agentMetadata.agents[0].entityGuid })
   })
 

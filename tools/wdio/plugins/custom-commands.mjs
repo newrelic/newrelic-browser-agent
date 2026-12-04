@@ -1,5 +1,5 @@
-import { rumFlags } from '../../testing-server/constants.js'
-import { testRumRequest } from '../../testing-server/utils/expect-tests.js'
+import { connectResponse } from '../../testing-server/constants.js'
+import { testConnectRequest } from '../../testing-server/utils/expect-tests.js'
 
 /**
  * This is a WDIO worker plugin that provides custom commands.
@@ -105,56 +105,56 @@ export default class CustomCommands {
     })
 
     /**
-     * Sets a permanent scheduled reply for the rum call to include the session
+     * Sets a permanent scheduled reply for the connect call to include the session
      * replay flag with a value of 1 enabling the feature.
      */
     browser.addCommand('enableSessionReplay', async function (sampling_rate = 100, error_sampling_rate = 100, srOverride = 1) {
       const stMode = Math.random() * 100 < sampling_rate ? 1 : Math.random() * 100 < error_sampling_rate ? 2 : 0
-      await browser.testHandle.clearScheduledReply('bamServer', { test: testRumRequest })
+      await browser.testHandle.clearScheduledReply('bamServer', { test: testConnectRequest })
       await browser.testHandle.scheduleReply('bamServer', {
-        test: testRumRequest,
+        test: testConnectRequest,
         permanent: true,
-        body: JSON.stringify(rumFlags({ sr: srOverride, srs: stMode }))
+        body: JSON.stringify(connectResponse({ sr: srOverride, srs: stMode }))
       })
     })
 
     /**
-     * Sets a series of logging modes or set one permanent scheduled reply for the rum call to include the log flag with sampling rate.
+     * Sets a series of logging modes or set one permanent scheduled reply for the connect call to include the log flag with sampling rate.
      * If secondLogMode is provided, please note all scheduled replies are non-permanent.
      * Defaults to 100% sampling rate and log mode = 3/INFO (permanent).
      */
     browser.addCommand('enableLogging', async function ({ sampling_rate = 100, logMode = 3, secondLogMode = null } = {}) {
       const loggingMode = Math.random() * 100 < sampling_rate ? logMode : 0
-      await browser.testHandle.clearScheduledReply('bamServer', { test: testRumRequest })
+      await browser.testHandle.clearScheduledReply('bamServer', { test: testConnectRequest })
       await browser.testHandle.scheduleReply('bamServer', {
-        test: testRumRequest,
+        test: testConnectRequest,
         permanent: false,
-        body: JSON.stringify(rumFlags({ log: loggingMode, logapi: loggingMode }))
+        body: JSON.stringify(connectResponse({ log: loggingMode, logapi: loggingMode }))
       })
       if (secondLogMode !== null) {
         await browser.testHandle.scheduleReply('bamServer', {
-          test: testRumRequest,
+          test: testConnectRequest,
           permanent: false,
-          body: JSON.stringify(rumFlags({ log: secondLogMode, logapi: secondLogMode }))
+          body: JSON.stringify(connectResponse({ log: secondLogMode, logapi: secondLogMode }))
         })
       } else {
         await browser.testHandle.scheduleReply('bamServer', {
-          test: testRumRequest,
+          test: testConnectRequest,
           permanent: true,
-          body: JSON.stringify(rumFlags({ log: loggingMode, logapi: loggingMode }))
+          body: JSON.stringify(connectResponse({ log: loggingMode, logapi: loggingMode }))
         })
       }
     })
 
     /**
-     * Sets a permanent scheduled reply for the rum call to define the Date header
+     * Sets a permanent scheduled reply for the connect call to define the Date header
      * to a specific value. Default is to set the header to one hour in the past.
      */
     browser.addCommand('mockDateResponse', async function (serverTime = Date.now() - (60 * 60 * 1000), opts = {}) {
       const { flags = {} } = opts
-      const body = JSON.stringify(rumFlags(flags, { nrServerTime: serverTime }))
+      const body = JSON.stringify(connectResponse(flags, { nrServerTime: serverTime }))
       await browser.testHandle.scheduleReply('bamServer', {
-        test: testRumRequest,
+        test: testConnectRequest,
         permanent: true,
         body
       })

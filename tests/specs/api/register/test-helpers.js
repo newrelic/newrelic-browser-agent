@@ -1,5 +1,5 @@
-import { testAjaxEventsRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testMFEAjaxEventsRequest, testMFEErrorsRequest, testMFEInsRequest, testRumRequest } from '../../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../../tools/testing-server/constants'
+import { testAjaxEventsRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testMFEAjaxEventsRequest, testMFEErrorsRequest, testMFEInsRequest, testRumRequest, testConnectRequest } from '../../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../../src/features/logging/constants'
 import { SUPPORTS_REGISTERED_ENTITIES } from '../../../../src/common/constants/agent-constants'
 import { FEATURE_NAMES } from '../../../../src/loaders/features/features'
@@ -22,8 +22,8 @@ export async function runRegisteredEntityTest (testSet) {
 
   // Set log level to 5 (TRACE) before running tests
   await browser.testHandle.scheduleReply('bamServer', {
-    test: testRumRequest,
-    body: JSON.stringify(rumFlags({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE }))
+    test: testConnectRequest,
+    body: JSON.stringify(connectResponse({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE }))
   })
 
   await browser.url(await browser.testHandle.assetURL('register-api.html', { loader: 'spa', init: { feature_flags: testSet } }))

@@ -1,5 +1,5 @@
-import { testBlobTraceRequest, testErrorsRequest, testEventsRequest, testInsRequest, testLogsRequest, testMetricsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../tools/testing-server/constants'
+import { testBlobTraceRequest, testErrorsRequest, testEventsRequest, testInsRequest, testLogsRequest, testMetricsRequest, testRumRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
 
 describe('disable harvesting', () => {
@@ -9,8 +9,8 @@ describe('disable harvesting', () => {
       { test: testErrorsRequest }
     ])
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ err: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ err: 0 }))
     })
 
     const [metricsHarvests, errorsHarvests] = await Promise.all([
@@ -27,8 +27,8 @@ describe('disable harvesting', () => {
   it('should disable harvesting spa when spa entitlement is 0', async () => {
     const eventsCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testEventsRequest })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ spa: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ spa: 0 }))
     })
 
     // Disable non-spa features that also use the events endpoint
@@ -48,8 +48,8 @@ describe('disable harvesting', () => {
   it('should disable harvesting page actions when ins entitlement is 0', async () => {
     const insightsCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testInsRequest })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ ins: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ ins: 0 }))
     })
 
     const [insightsHarvests] = await Promise.all([
@@ -67,8 +67,8 @@ describe('disable harvesting', () => {
 
     const logsCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testLogsRequest })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: LOGGING_MODE.OFF, logapi: LOGGING_MODE.OFF }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: LOGGING_MODE.OFF, logapi: LOGGING_MODE.OFF }))
     })
 
     const [logsHarvests] = await Promise.all([
@@ -83,8 +83,8 @@ describe('disable harvesting', () => {
   it('should disable harvesting session traces when stn entitlement is 0', async () => {
     const traceCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testBlobTraceRequest })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 0 }))
     })
 
     const [traceHarvests] = await Promise.all([

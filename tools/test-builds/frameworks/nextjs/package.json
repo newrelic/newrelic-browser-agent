@@ -11,7 +11,7 @@
   },
   "frameworkPackage": "next",
   "scripts": {
-    "build": "next build && node inject-placeholders.mjs"
+    "build": "DISABLE_NEXT_UPGRADE_CHECK=true next build && node inject-placeholders.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.5",

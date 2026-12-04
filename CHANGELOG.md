@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.325.0](https://github.com/newrelic/newrelic-browser-agent/compare/v1.324.1...v1.325.0) (2026-12-04)
+
+
+### Features
+
+* **page_view_timing:** report server-corrected timestamps ([#1881](https://github.com/newrelic/newrelic-browser-agent/issues/1881)) ([bbe4539](https://github.com/newrelic/newrelic-browser-agent/commit/bbe4539a2df5fbdf5671419a237736d684fef82f))
+* support wildcards in distributed tracing allowed_origins ([#1915](https://github.com/newrelic/newrelic-browser-agent/issues/1915)) ([a224f67](https://github.com/newrelic/newrelic-browser-agent/commit/a224f6795181eae338083566de74aeb06702bcf4))
+
+
+### Bug Fixes
+
+* handle missing FileReader when classifying event origins ([#1958](https://github.com/newrelic/newrelic-browser-agent/issues/1958)) ([2370dc7](https://github.com/newrelic/newrelic-browser-agent/commit/2370dc7be79f2fd94b2342bc5da47773ca9e07a2))
+* **register:** exclude registrar script from manifest timing window ([#1957](https://github.com/newrelic/newrelic-browser-agent/issues/1957)) ([1618422](https://github.com/newrelic/newrelic-browser-agent/commit/16184228f9d50593fd685c65f5874655762ed95a))
+* Remove stale visibilitychange listeners on session reset ([#1955](https://github.com/newrelic/newrelic-browser-agent/issues/1955)) ([19429b9](https://github.com/newrelic/newrelic-browser-agent/commit/19429b994f669084da2ef9a0b1523900b6549755))
+
 ## [1.324.1](https://github.com/newrelic/newrelic-browser-agent/compare/v1.324.0...v1.324.1) (2026-10-26)
 
 

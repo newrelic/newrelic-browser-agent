@@ -11,7 +11,7 @@ import { AgentBase } from './agent-base'
 import { getEnabledFeatures } from './features/enabled-features'
 import { configure } from './configure/configure'
 import { getFeatureDependencyNames } from './features/featureDependencies'
-import { featurePriority, FEATURE_NAMES } from './features/features'
+import { featurePriority } from './features/features'
 // required features
 import { Instrument as PageViewEvent } from '../features/page_view_event/instrument'
 // common files
@@ -93,11 +93,10 @@ export class Agent extends AgentBase {
     try {
       const enabledFeatures = getEnabledFeatures(this.init)
       const featuresToStart = [...this.desiredFeatures]
-      const isRumV2Enabled = this.init.feature_flags.includes('rum_v2')
 
       featuresToStart.sort((a, b) => featurePriority[a.featureName] - featurePriority[b.featureName])
       featuresToStart.forEach(InstrumentCtor => {
-        if (!enabledFeatures[InstrumentCtor.featureName] && (isRumV2Enabled || InstrumentCtor.featureName !== FEATURE_NAMES.pageViewEvent)) return // PVE is required to run even if it's marked disabled unless rum_v2 is enabled
+        if (!enabledFeatures[InstrumentCtor.featureName]) return
 
         const dependencies = getFeatureDependencyNames(InstrumentCtor.featureName)
         const missingDependencies = dependencies.filter(featName => !(featName in this.features)) // any other feature(s) this depends on should've been initialized on prior iterations by priority order

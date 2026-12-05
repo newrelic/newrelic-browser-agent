@@ -1,5 +1,5 @@
-import { testErrorsRequest, testLogsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../tools/testing-server/constants'
+import { testErrorsRequest, testLogsRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
 
 describe('newrelic api', () => {
@@ -8,11 +8,11 @@ describe('newrelic api', () => {
   })
 
   it('should fire `newrelic` event after RUM call', async () => {
-    const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testRumRequest })
+    const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testConnectRequest })
 
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: LOGGING_MODE.INFO }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: LOGGING_MODE.INFO }))
     })
 
     const [rumHarvests] =
@@ -47,8 +47,8 @@ describe('newrelic api', () => {
       { test: testErrorsRequest }
     ])
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: LOGGING_MODE.INFO }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: LOGGING_MODE.INFO }))
     })
 
     const [logsHarvests, errorsHarvests] =

@@ -12,19 +12,19 @@ describe('NR Server Time', () => {
     await browser.destroyAgentSession()
   })
 
-  it('should send page view event wth rst parameter and no timestamp when nr server time unknown', async () => {
+  it('should send page view event with rst and a timestamp matching the corrected page origin time on the first page load', async () => {
     const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testRumRequest })
-    const [[rumHarvest]] = await Promise.all([
+    const [[rumHarvest], timeKeeper] = await Promise.all([
       rumCapture.waitForResult({ totalCount: 1 }),
       browser.url(await browser.testHandle.assetURL('instrumented.html'))
         .then(() => browser.waitForAgentLoad())
+        .then(() => browser.getPageTime())
     ])
 
-    expect(parseInt(rumHarvest.request.query.rst, 10)).toBeGreaterThan(0)
-    expect(rumHarvest.request.query.timestamp).toBeUndefined()
+    testPageViewTimestamp(rumHarvest.request.query, timeKeeper)
   })
 
-  it('should send page view event wth rst and timestamp parameter when nr server time is known', async () => {
+  it('should send page view event with rst and a timestamp matching the corrected page origin time when nr server time is already known', async () => {
     const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testRumRequest })
     await browser.url(await browser.testHandle.assetURL('instrumented.html'))
       .then(() => browser.waitForAgentLoad())
@@ -36,10 +36,7 @@ describe('NR Server Time', () => {
         .then(() => browser.getPageTime())
     ])
 
-    const rumTimestamp = parseInt(rumHarvest.request.query.timestamp, 10)
-    expect(parseInt(rumHarvest.request.query.rst, 10)).toBeGreaterThan(0)
-    expect(rumTimestamp).toBeGreaterThan(serverTime)
-    testTimeExpectations(rumTimestamp, timeKeeper, false)
+    testPageViewTimestamp(rumHarvest.request.query, timeKeeper)
   })
 
   it('should send jserror with timestamp prior to rum date header', async () => {
@@ -397,6 +394,15 @@ describe('NR Server Time', () => {
  * @param {Object} pageTimings The timekeeper metadata
  * @param {Boolean} before If the timestamp should be evaluated as before or after the local stamp. (This only occurs when test cant get the actual origin times -- ex. IE11)
  */
+/* A PageView's timestamp represents the page's (server adjusted) origin time rather than when the event was recorded, so it equals the corrected origin time exactly. */
+function testPageViewTimestamp (query, { correctedOriginTime, originTime }) {
+  expect(parseInt(query.rst, 10)).toBeGreaterThan(0)
+  expect(query.timestamp).toMatch(/^\d{13}$/)
+  expect(parseInt(query.timestamp, 10)).toEqual(correctedOriginTime)
+  expect(Math.abs(parseInt(query.timestamp, 10) - serverTime)).toBeLessThan(10000) // corrected origin time should roughly match the server time on our side
+  expect(Math.abs(parseInt(query.timestamp, 10) - originTime + 3600000)).toBeLessThan(10000)
+}
+
 function testTimeExpectations (timestamp, pageTimings, before) {
   const { correctedOriginTime, originTime } = (pageTimings || {})
 

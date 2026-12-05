@@ -1,5 +1,5 @@
-import { rumFlags } from '../../../tools/testing-server/constants'
-import { testAjaxEventsRequest, testBlobReplayRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testMetricsRequest, testRumRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
+import { testAjaxEventsRequest, testBlobReplayRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testMetricsRequest, testConnectRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
 import { srConfig, stConfig } from '../util/helpers'
 
 /*
@@ -35,8 +35,8 @@ describe('ht query param', () => {
 
   it('should be undefined if session trace is running - logs endpoint', async () => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 1, sts: 1, sr: 0, srs: 0, logs: 3 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 1, sts: 1, sr: 0, srs: 0, logs: 3 }))
     })
     const url = await browser.testHandle.assetURL('logs-console-logger-pre-load.html', stConfig())
 
@@ -52,8 +52,8 @@ describe('ht query param', () => {
   it('should be undefined if session trace is running - blobs endpoint, ST', async () => {
     const url = await browser.testHandle.assetURL('instrumented.html', stConfig())
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 1, sts: 1, sr: 1, srs: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 1, sts: 1, sr: 1, srs: 0 }))
     })
 
     let [[{ request }]] = await Promise.all([
@@ -80,8 +80,8 @@ describe('ht query param', () => {
   it('should be \'1\' if session trace is running - all other endpoints', async () => {
     const url = await browser.testHandle.assetURL('all-events.html', { loader: 'spa', ...stConfig() })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 1, sts: 1 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 1, sts: 1 }))
     })
 
     const [timingEventsHarvests, metricsHarvests, ajaxEventsHarvests,
@@ -112,8 +112,8 @@ describe('ht query param', () => {
   it('should be undefined if session trace is NOT running - all other endpoints', async () => {
     const url = await browser.testHandle.assetURL('all-events.html', { loader: 'spa', ...stConfig() })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 0 }))
     })
 
     const [timingEventsHarvests, metricsHarvests, ajaxEventsHarvests,

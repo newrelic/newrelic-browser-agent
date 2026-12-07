@@ -22,7 +22,6 @@ describe('newrelic session ID', () => {
         ]),
         nrServerTime: expect.any(Number)
       }),
-      loaded: expect.any(Number), // this exists in test-server only, see testing-server/constants.js
       err: expect.any(Number),
       ins: expect.any(Number),
       log: expect.any(Number),

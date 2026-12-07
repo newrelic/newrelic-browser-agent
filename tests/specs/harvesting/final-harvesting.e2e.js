@@ -1,4 +1,4 @@
-import { testAjaxEventsRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testMetricsRequest, testRumRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { testAjaxEventsRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testMetricsRequest, testConnectRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
 
 describe('final harvesting', () => {
   let timingEventsCapture
@@ -167,7 +167,7 @@ describe('final harvesting', () => {
     expect(pageHideTimingEvents.length).toEqual(1)
   })
 
-  it.only('should only send browser connect response metrics on final harvest when RUM fails, e.g. 400 code', async () => {
+  it.only('should only send browser connect response metrics on final harvest when the connect request fails, e.g. 400 code', async () => {
     // Capture all BAM requests
     const bamCapture = await browser.testHandle.createNetworkCaptures('bamServer', {
       test: function () {
@@ -175,7 +175,7 @@ describe('final harvesting', () => {
       }
     })
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
+      test: testConnectRequest,
       statusCode: 400,
       body: '',
       permanent: true

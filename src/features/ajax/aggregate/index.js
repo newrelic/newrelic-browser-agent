@@ -6,7 +6,7 @@ import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { stringify } from '../../../common/util/stringify'
 import { handle } from '../../../common/event-emitter/handle'
 import { setDenyList, shouldCollectEvent } from '../../../common/deny-list/deny-list'
-import { FEATURE_NAME, AJAX_ID, AJAX_REASONS } from '../constants'
+import { FEATURE_NAME, AJAX_ID, AJAX_STATUS_REASON, AJAX_STATUS_REASONS } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { nullable, numeric, getAddStringContext, addCustomAttributes } from '../../../common/serialize/bel-serializer'
@@ -86,7 +86,7 @@ export class Aggregate extends AggregateBase {
       /* The response may already be in while the instrument is still finishing up, e.g. reading a fetch body for payload capture. If it came
        * in time, keep waiting for that report (or, failing that, page unload) instead of calling it timed out. */
       if (ctx.endTime !== undefined && ctx.endTime <= timedOutAt) return
-      this.#reportUnresolved(ctx, AJAX_REASONS.TIMED_OUT, timedOutAt)
+      this.#reportUnresolved(ctx, AJAX_STATUS_REASONS.TIMED_OUT, timedOutAt)
     }, Math.max(0, timedOutAt - now()))
     this.#pending.set(ctx, { type, timer })
   }
@@ -99,17 +99,17 @@ export class Aggregate extends AggregateBase {
     clearTimeout(this.#pending.get(ctx)?.timer)
     this.#pending.delete(ctx)
 
-    if (this.#timeoutMs && endTime - startTime > this.#timeoutMs) this.#storeUnresolved(params, metrics.txSize, startTime, startTime + this.#timeoutMs, type, target, ctx, AJAX_REASONS.TIMED_OUT)
+    if (this.#timeoutMs && endTime - startTime > this.#timeoutMs) this.#storeUnresolved(params, metrics.txSize, startTime, startTime + this.#timeoutMs, type, target, ctx, AJAX_STATUS_REASONS.TIMED_OUT)
     else this.storeXhr(params, metrics, startTime, endTime, type, target, ctx)
   }
 
   /**
    * Reports a still-pending request as unresolved, once per target, and stops the instrument from reporting it again later.
    * @param {Object} ctx - The ajax context of the request
-   * @param {string} reason - An AJAX_REASONS value
+   * @param {string} statusReason - An AJAX_STATUS_REASONS value
    * @param {number} endTime - The time to treat as the request's end
    */
-  #reportUnresolved (ctx, reason, endTime) {
+  #reportUnresolved (ctx, statusReason, endTime) {
     const entry = this.#pending.get(ctx)
     if (!entry) return
     clearTimeout(entry.timer)
@@ -119,16 +119,25 @@ export class Aggregate extends AggregateBase {
     ctx.ended = true
 
     const txSize = ctx.metrics?.txSize ?? ctx.txSize // xhr keeps it on metrics, fetch keeps it on the context
-    ;(ctx.targets || [undefined]).forEach(target => this.#storeUnresolved(ctx.params, txSize, ctx.startTime, endTime, entry.type, target, ctx, reason))
+    ;(ctx.targets || [undefined]).forEach(target => this.#storeUnresolved(ctx.params, txSize, ctx.startTime, endTime, entry.type, target, ctx, statusReason))
   }
 
   /**
-   * Stores a request that has no usable response as status 0 with the given reason. Anything derived from a response is left out.
+   * Stores a request that has no usable response as status 0 with the given status reason. Anything derived from a response is left out.
+   * @param {Object} params - The request's params (method, host, pathname, etc.), copied without the `cat` and any prior status
+   * @param {number|undefined} txSize - The size of the request body, if known
+   * @param {number} startTime - When the request started
+   * @param {number} endTime - The time to treat as the request's end
+   * @param {string} type - 'xhr' or 'fetch'
+   * @param {Object|undefined} target - The registered target (e.g. an MFE) to attribute the request to, if any
+   * @param {Object} ctx - The ajax context of the request; response body and headers are not carried over
+   * @param {string} statusReason - An AJAX_STATUS_REASONS value, reported as the `ajaxRequest.statusReason` attribute
+   * @returns {void}
    */
-  #storeUnresolved (params, txSize, startTime, endTime, type, target, ctx, reason) {
+  #storeUnresolved (params, txSize, startTime, endTime, type, target, ctx, statusReason) {
     const { cat, ...requestParams } = params || {}
     this.storeXhr(
-      { ...requestParams, status: 0, reason },
+      { ...requestParams, status: 0, statusReason },
       { txSize, duration: endTime - startTime, cbTime: 0 },
       startTime, endTime, type, target,
       { ...ctx, responseBody: undefined, responseHeaders: undefined }
@@ -136,6 +145,9 @@ export class Aggregate extends AggregateBase {
   }
 
   /**
+   * Any navigation away is treated as an unload, including one where the browser keeps the page in the back/forward cache (pagehide fires for
+   * both, and `event.persisted` is deliberately not checked). Requests still pending then are reported as unloaded and marked ended, so if the page
+   * is later restored from the bfcache, their real responses are not reported again.
    * On page unload, reports every request still in flight as unloaded and sends them straight away in their own final harvest. Browsers fire
    * pagehide either before the hidden visibility change (navigating away in the same tab) or after it (e.g. a tab hidden first, then closed). In
    * the latter case the EOL final harvest has already run and soft navigation interactions are already finalized, so these events always skip
@@ -148,7 +160,7 @@ export class Aggregate extends AggregateBase {
   #reportPendingOnUnload () {
     const unloadTime = now()
     this.#unloading = true
-    Array.from(this.#pending.keys()).forEach(ctx => this.#reportUnresolved(ctx, AJAX_REASONS.PAGE_UNLOADED, unloadTime))
+    Array.from(this.#pending.keys()).forEach(ctx => this.#reportUnresolved(ctx, AJAX_STATUS_REASONS.PAGE_UNLOADED, unloadTime))
     this.#unloading = false
     this.agentRef.runtime.harvester?.triggerHarvestFor(this, { isFinalHarvest: true })
   }
@@ -202,7 +214,7 @@ export class Aggregate extends AggregateBase {
       callbackDuration: metrics.cbTime,
       [AJAX_ID]: generateUuid() // all AjaxRequest events should have a unique identifier to allow for easier grouping and analysis in the UI
     }
-    if (params.reason) event.reason = params.reason // only set when the request did not resolve normally, see AJAX_REASONS
+    if (params.statusReason) event.statusReason = params.statusReason // only set when the request did not resolve normally, see AJAX_STATUS_REASONS
 
     event.gql = parseGQL({
       body: ctx.requestBody,
@@ -316,7 +328,7 @@ export class Aggregate extends AggregateBase {
 
       regularAttrs.push(...addCustomAttributes({
         [AJAX_ID]: event[AJAX_ID], // all AjaxRequest events should have a unique identifier to allow for easier grouping and analysis in the UI
-        ...(event.reason ? { reason: event.reason } : {})
+        ...(event.statusReason ? { [AJAX_STATUS_REASON]: event.statusReason } : {})
       }, { addKey: addStringRaw, addVal: addStringRaw }))
 
       // Payload attributes: obfuscate then truncate

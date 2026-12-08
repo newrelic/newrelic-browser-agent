@@ -160,7 +160,7 @@ describe('XHR Ajax', () => {
     expect(ajaxEvent.callbackDuration).toEqual(0)
     // Ajax event should have a 0 status and a "timedOut" reason when timed out
     expect(ajaxEvent.status).toEqual(0)
-    expect(ajaxEvent.children.find(attr => attr.key === 'reason')?.value).toEqual('timedOut')
+    expect(ajaxEvent.children.find(attr => attr.key === 'ajaxRequest.statusReason')?.value).toEqual('timedOut')
 
     const ajaxMetric = ajaxMetricsHarvest
       .flatMap(harvest => harvest.request.body.xhr)
@@ -550,7 +550,7 @@ describe('XHR Ajax', () => {
       .filter(event => event.path === '/delayed')
     expect(ajaxEvents.length).toEqual(1)
     expect(ajaxEvents[0].status).toEqual(0)
-    expect(ajaxEvents[0].children.find(attr => attr.key === 'reason')?.value).toEqual('aborted')
+    expect(ajaxEvents[0].children.find(attr => attr.key === 'ajaxRequest.statusReason')?.value).toEqual('aborted')
 
     const ajaxMetric = ajaxMetricsHarvest
       .flatMap(harvest => harvest.request.body.xhr)

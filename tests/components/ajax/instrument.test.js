@@ -2,7 +2,7 @@ import * as handleModule from '../../../src/common/event-emitter/handle'
 import { setupAgent } from '../setup-agent'
 import { Instrument as Ajax } from '../../../src/features/ajax/instrument'
 import { FEATURE_NAMES } from '../../../src/loaders/features/features'
-import { AJAX_REASONS, CAPTURE_PAYLOAD_SETTINGS } from '../../../src/features/ajax/constants'
+import { AJAX_STATUS_REASONS, CAPTURE_PAYLOAD_SETTINGS } from '../../../src/features/ajax/constants'
 
 let mainAgent
 
@@ -257,7 +257,7 @@ describe('unresolved request reasons', () => {
     xhr.send()
     xhr.abort()
 
-    expect(getReportedParams(getXhrContext(xhr))).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.ABORTED }))
+    expect(getReportedParams(getXhrContext(xhr))).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.ABORTED }))
   })
 
   test('an XMLHttpRequest hitting its own timeout is reported with status 0 and reason "timedOut"', () => {
@@ -266,26 +266,26 @@ describe('unresolved request reasons', () => {
     xhr.send()
     xhr.dispatchEvent(new Event('timeout'))
 
-    expect(getReportedParams(getXhrContext(xhr))).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.TIMED_OUT }))
+    expect(getReportedParams(getXhrContext(xhr))).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.TIMED_OUT }))
     xhr.abort()
   })
 
   test('a fetch aborted by its controller is reported with status 0 and reason "aborted"', async () => {
     await fetch('http://example.com/api', { signal: AbortSignal.abort() }).catch(() => {})
 
-    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.ABORTED }))
+    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.ABORTED }))
   })
 
   test('a fetch aborted with a custom reason value is still reported with reason "aborted"', async () => {
     await fetch('http://example.com/api', { signal: AbortSignal.abort('user cancelled') }).catch(() => {})
 
-    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.ABORTED }))
+    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.ABORTED }))
   })
 
   test('a fetch whose signal timed out (AbortSignal.timeout) is reported with status 0 and reason "timedOut"', async () => {
     await fetch('http://example.com/api', { signal: AbortSignal.abort(new DOMException('signal timed out', 'TimeoutError')) }).catch(() => {})
 
-    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.TIMED_OUT }))
+    expect(getReportedParams(getFetchContext())).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.TIMED_OUT }))
   })
 })
 
@@ -299,6 +299,19 @@ describe('requests the aggregate already reported (marked ended)', () => {
     xhr.abort()
 
     expect(getReportedParams(xhrContext)).toBeUndefined()
+  })
+
+  test('XMLHttpRequest still detaches its listeners when it settles after being marked ended', () => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('GET', 'http://example.com/api')
+    xhr.send()
+    const xhrContext = getXhrContext(xhr)
+    xhrContext.ended = true // as the aggregate does on timing out or unloading it
+    const removeSpy = jest.spyOn(xhr, 'removeEventListener')
+    xhr.abort()
+
+    expect(removeSpy).toHaveBeenCalledWith('abort', xhrContext.listener, false)
+    expect(removeSpy).toHaveBeenCalledWith('load', xhrContext.listener, false)
   })
 
   test('fetch skips its done processing and is not reported again', async () => {

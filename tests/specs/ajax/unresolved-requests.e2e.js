@@ -2,7 +2,7 @@ import { testAjaxEventsRequest } from '../../../tools/testing-server/utils/expec
 import { onlyAndroid, onlyChrome, onlyEdge, onlyFirefox, onlyIOS, onlySafari, supportsOpeningTabs } from '../../../tools/browser-matcher/common-matchers.mjs'
 
 /**
- * Covers AjaxRequest events for requests that never resolve normally: reported with status 0 and a `reason` attribute of
+ * Covers AjaxRequest events for requests that never resolve normally: reported with status 0 and an `ajaxRequest.statusReason` attribute of
  * 'timedOut' (ajax.timeout or a native timeout), 'aborted', or 'pageUnloaded'. How each browser handles requests in flight at page unload, and
  * so which reason they get, is documented in UNLOAD_OUTCOMES below.
  */
@@ -16,7 +16,7 @@ describe('unresolved ajax requests', () => {
   })
 
   function getReason (event) {
-    return event.children?.find(attr => attr.key === 'reason')?.value
+    return event.children?.find(attr => attr.key === 'ajaxRequest.statusReason')?.value
   }
 
   function getEventsForPath (harvests, path) {

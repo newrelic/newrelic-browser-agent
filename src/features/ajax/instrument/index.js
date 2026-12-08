@@ -14,7 +14,7 @@ import { parseUrl } from '../../../common/url/parse-url'
 import { DT } from './distributed-tracing'
 import { responseSizeFromXhr } from './response-size'
 import { InstrumentBase } from '../../utils/instrument-base'
-import { AJAX_REASONS, CAPTURE_PAYLOAD_SETTINGS, FEATURE_NAME } from '../constants'
+import { AJAX_STATUS_REASONS, CAPTURE_PAYLOAD_SETTINGS, FEATURE_NAME } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { SUPPORTABILITY_METRIC } from '../../metrics/constants'
 import { now } from '../../../common/timing/now'
@@ -180,8 +180,8 @@ function subscribeToEvents (agentRef, ee, handler, dt) {
     this.listener = function (evt) {
       try {
         if (!context.loadCaptureCalled) {
-          if (evt.type === 'abort') context.params.reason = AJAX_REASONS.ABORTED
-          else if (evt.type === 'timeout') context.params.reason = AJAX_REASONS.TIMED_OUT
+          if (evt.type === 'abort') context.params.statusReason = AJAX_STATUS_REASONS.ABORTED
+          else if (evt.type === 'timeout') context.params.statusReason = AJAX_STATUS_REASONS.TIMED_OUT
         }
         if (evt.type !== 'load' || ((context.called === context.totalCbs) && (context.onloadCalled || typeof (xhr.onload) !== 'function') && typeof context.end === 'function')) context.end(xhr)
       } catch (e) {
@@ -368,7 +368,7 @@ function subscribeToEvents (agentRef, ee, handler, dt) {
     if (!hasUndefinedHostname(this.params)) handler('xhr-pending', ['fetch'], this, FEATURE_NAMES.ajax)
   }
 
-  /* A failed call is captured as status 0. Beyond telling apart aborts and timeouts (as the `reason`), the actual error is ignored. */
+  /* A failed call is captured as status 0. Beyond telling apart aborts and timeouts (as the `statusReason`), the actual error is ignored. */
   function onFetchDone (err, res) {
     if (this.ended) return // already reported by the aggregate as timed out or unloaded
     this.endTime = now()
@@ -377,8 +377,8 @@ function subscribeToEvents (agentRef, ee, handler, dt) {
 
     this.params.status = res ? res.status : 0
     if (!res) {
-      const reason = getFetchFailureReason(err, this.signal)
-      if (reason) this.params.reason = reason
+      const statusReason = getFetchFailureReason(err, this.signal)
+      if (statusReason) this.params.statusReason = statusReason
     }
 
     const finishAndReport = () => {
@@ -429,12 +429,14 @@ function subscribeToEvents (agentRef, ee, handler, dt) {
   function end (xhr) {
     const params = this.params
     const metrics = this.metrics
-    if (this.ended) return
-    this.ended = true
-
+    /* Always detach the listeners first: the aggregate can mark this request as ended on its own (timed out or page unloaded), and the early
+     * return below would otherwise leave them attached to the xhr when it eventually settles. Removing an already-removed listener is a no-op. */
     for (let i = 0; i < handlersLen; i++) {
       xhr.removeEventListener(handlers[i], this.listener, false)
     }
+
+    if (this.ended) return
+    this.ended = true
 
     if (hasUndefinedHostname(params)) return // don't bother with XHR of url with no hostname
 
@@ -500,13 +502,13 @@ function subscribeToEvents (agentRef, ee, handler, dt) {
  * Determines whether a rejected fetch was caused by an abort or a timeout signal.
  * @param {*} err - The rejection value of the fetch promise.
  * @param {AbortSignal} [signal] - The signal the fetch was made with, if any.
- * @returns {string|undefined} An AJAX_REASONS value, or undefined for any other failure, such as a network error.
+ * @returns {string|undefined} An AJAX_STATUS_REASONS value, or undefined for any other failure, such as a network error.
  */
 function getFetchFailureReason (err, signal) {
   /* controller.abort(customReason) rejects with that custom value, so prefer the signal's own state when it has been aborted. */
   const cause = signal?.aborted ? signal.reason : err
-  if (cause?.name === 'TimeoutError') return AJAX_REASONS.TIMED_OUT
-  if (signal?.aborted || cause?.name === 'AbortError') return AJAX_REASONS.ABORTED
+  if (cause?.name === 'TimeoutError') return AJAX_STATUS_REASONS.TIMED_OUT
+  if (signal?.aborted || cause?.name === 'AbortError') return AJAX_STATUS_REASONS.ABORTED
 }
 
 function parseResponseHeaders (headerStr) {

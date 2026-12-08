@@ -181,7 +181,7 @@ describe('Fetch Ajax', () => {
       .find(event => event.path === '/delayed')
     // Ajax event should have a 0 status when timed out, and an "aborted" reason since the page aborts it via its controller
     expect(ajaxEvent.status).toEqual(0)
-    expect(ajaxEvent.children.find(attr => attr.key === 'reason')?.value).toEqual('aborted')
+    expect(ajaxEvent.children.find(attr => attr.key === 'ajaxRequest.statusReason')?.value).toEqual('aborted')
 
     const ajaxMetric = ajaxMetricsHarvest
       .flatMap(harvest => harvest.request.body.xhr)

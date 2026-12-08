@@ -3,7 +3,7 @@ import * as handleModule from '../../../src/common/event-emitter/handle'
 import { EventContext } from '../../../src/common/event-emitter/event-context'
 import { now } from '../../../src/common/timing/now'
 import { Instrument as Ajax } from '../../../src/features/ajax/instrument'
-import { AJAX_REASONS } from '../../../src/features/ajax/constants'
+import { AJAX_STATUS_REASONS } from '../../../src/features/ajax/constants'
 import { FEATURE_NAMES } from '../../../src/loaders/features/features'
 import { resetAgent, setupAgent } from '../setup-agent'
 
@@ -83,7 +83,7 @@ describe('with ajax.timeout disabled (default)', () => {
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
     expect(events[0].status).toEqual(200)
-    expect(events[0].reason).toBeUndefined()
+    expect(events[0].statusReason).toBeUndefined()
   })
 
   test('a request still pending on page unload is not reported, and no harvest is triggered', () => {
@@ -113,7 +113,7 @@ describe('with ajax.timeout enabled', () => {
     expect(events.length).toEqual(1)
     expect(events[0]).toEqual(expect.objectContaining({
       status: 0,
-      reason: AJAX_REASONS.TIMED_OUT,
+      statusReason: AJAX_STATUS_REASONS.TIMED_OUT,
       path: '/hanging',
       requestSize: 12,
       responseSize: undefined,
@@ -139,7 +139,7 @@ describe('with ajax.timeout enabled', () => {
 
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(2)
-    expect(events.every(event => event.reason === AJAX_REASONS.TIMED_OUT)).toEqual(true)
+    expect(events.every(event => event.statusReason === AJAX_STATUS_REASONS.TIMED_OUT)).toEqual(true)
   })
 
   test('a response that arrived in time but is still being finished up (e.g. a fetch body being read) is not timed out', () => {
@@ -155,7 +155,7 @@ describe('with ajax.timeout enabled', () => {
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
     expect(events[0].status).toEqual(200)
-    expect(events[0].reason).toBeUndefined()
+    expect(events[0].statusReason).toBeUndefined()
   })
 
   test('a response that arrived in time but whose report never comes is still reported on page unload', () => {
@@ -165,7 +165,7 @@ describe('with ajax.timeout enabled', () => {
     jest.advanceTimersByTime(10000)
     window.dispatchEvent(new Event('pagehide'))
 
-    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.PAGE_UNLOADED }))
+    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.PAGE_UNLOADED }))
   })
 
   test('a request that resolves in time is reported normally and its timer is cleared', () => {
@@ -178,7 +178,7 @@ describe('with ajax.timeout enabled', () => {
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
     expect(events[0].status).toEqual(200)
-    expect(events[0].reason).toBeUndefined()
+    expect(events[0].statusReason).toBeUndefined()
   })
 
   test('a request resolving past the timeout before its timer fires is still reported as timed out', () => {
@@ -188,7 +188,7 @@ describe('with ajax.timeout enabled', () => {
 
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
-    expect(events[0]).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.TIMED_OUT, endTime: ctx.startTime + 5000 }))
+    expect(events[0]).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.TIMED_OUT, endTime: ctx.startTime + 5000 }))
   })
 
   test('a timed out fetch uses the request size kept on its context', () => {
@@ -198,7 +198,7 @@ describe('with ajax.timeout enabled', () => {
     ajaxAggregate.ee.emit('xhr-pending', ['fetch'], ctx)
     jest.advanceTimersByTime(5000)
 
-    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ type: 'fetch', requestSize: 99, reason: AJAX_REASONS.TIMED_OUT }))
+    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ type: 'fetch', requestSize: 99, statusReason: AJAX_STATUS_REASONS.TIMED_OUT }))
   })
 
   test('the reason is serialized as an attribute on the AjaxRequest', () => {
@@ -208,7 +208,7 @@ describe('with ajax.timeout enabled', () => {
 
     const [decodedEvent] = qp.decode(ajaxAggregate.makeHarvestPayload(false).body)
     expect(decodedEvent.status).toEqual(0)
-    expect(decodedEvent.children).toEqual(expect.arrayContaining([{ type: 'stringAttribute', key: 'reason', value: AJAX_REASONS.TIMED_OUT }]))
+    expect(decodedEvent.children).toEqual(expect.arrayContaining([{ type: 'stringAttribute', key: 'ajaxRequest.statusReason', value: AJAX_STATUS_REASONS.TIMED_OUT }]))
   })
 })
 
@@ -227,7 +227,7 @@ describe('requests buffered before the aggregate loaded', () => {
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
     expect(events[0].status).toEqual(200)
-    expect(events[0].reason).toBeUndefined()
+    expect(events[0].statusReason).toBeUndefined()
   })
 
   test('a request still pending past its timeout is reported as timed out once the aggregate drains', async () => {
@@ -242,7 +242,7 @@ describe('requests buffered before the aggregate loaded', () => {
 
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
-    expect(events[0]).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.TIMED_OUT, endTime: ctx.startTime + 5000 }))
+    expect(events[0]).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.TIMED_OUT, endTime: ctx.startTime + 5000 }))
   })
 
   function resolveRequestViaHandle (ctx, endTime) {
@@ -263,7 +263,7 @@ describe('page unload', () => {
 
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
-    expect(events[0]).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.PAGE_UNLOADED, endTime: ctx.startTime + 3000 }))
+    expect(events[0]).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.PAGE_UNLOADED, endTime: ctx.startTime + 3000 }))
     expect(fakeAgent.runtime.harvester.triggerHarvestFor).toHaveBeenCalledWith(ajaxAggregate, { isFinalHarvest: true })
   })
 
@@ -285,7 +285,7 @@ describe('page unload', () => {
     const events = ajaxAggregate.events.get()
     expect(events.length).toEqual(1)
     expect(events[0].status).toEqual(200)
-    expect(events[0].reason).toBeUndefined()
+    expect(events[0].statusReason).toBeUndefined()
   })
 
   test('pending requests are still reported and sent in a final harvest when the page was hidden (and final-harvested) before unloading', () => {
@@ -296,7 +296,7 @@ describe('page unload', () => {
     expect(ajaxAggregate.events.get().length).toEqual(0)
 
     window.dispatchEvent(new Event('pagehide'))
-    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ status: 0, reason: AJAX_REASONS.PAGE_UNLOADED }))
+    expect(ajaxAggregate.events.get()[0]).toEqual(expect.objectContaining({ status: 0, statusReason: AJAX_STATUS_REASONS.PAGE_UNLOADED }))
     expect(fakeAgent.runtime.harvester.triggerHarvestFor).toHaveBeenCalledWith(ajaxAggregate, { isFinalHarvest: true })
   })
 
@@ -307,7 +307,7 @@ describe('page unload', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(handleModule.handle).not.toHaveBeenCalledWith('ajax', expect.anything(), undefined, FEATURE_NAMES.softNav, expect.anything())
-    expect(ajaxAggregate.events.get()[0].reason).toEqual(AJAX_REASONS.PAGE_UNLOADED)
+    expect(ajaxAggregate.events.get()[0].statusReason).toEqual(AJAX_STATUS_REASONS.PAGE_UNLOADED)
   })
 
   test('requests that resolved after the final harvest are still sent on unload, with nothing pending', () => {

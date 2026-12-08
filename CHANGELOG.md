@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.325.1](https://github.com/newrelic/newrelic-browser-agent/compare/v1.325.0...v1.325.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* make release publishing re-runnable and CDN verification robust ([#1967](https://github.com/newrelic/newrelic-browser-agent/issues/1967)) ([d386512](https://github.com/newrelic/newrelic-browser-agent/commit/d386512978ffe5cba97e89419d10b5c4cd26e18a))
+
 ## [1.325.0](https://github.com/newrelic/newrelic-browser-agent/compare/v1.324.1...v1.325.0) (2026-12-07)
 
 

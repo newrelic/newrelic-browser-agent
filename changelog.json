@@ -5,6 +5,23 @@
       "changes": [
         {
           "type": "fix",
+          "sha": "d386512978ffe5cba97e89419d10b5c4cd26e18a",
+          "message": "make release publishing re-runnable and CDN verification robust",
+          "issues": [
+            "1967"
+          ]
+        }
+      ],
+      "version": "1.325.1",
+      "language": "JAVASCRIPT",
+      "artifactName": "@newrelic/browser-agent",
+      "id": "eb49bddc-a2df-4ecd-ab5e-cb478149515c",
+      "createTime": "2026-12-08T20:37:49.310Z"
+    },
+    {
+      "changes": [
+        {
+          "type": "fix",
           "sha": "16184228f9d50593fd685c65f5874655762ed95a",
           "message": "exclude registrar script from manifest timing window",
           "issues": [
@@ -4451,5 +4468,5 @@
       "createTime": "2023-05-08T21:11:35.144Z"
     }
   ],
-  "updateTime": "2026-12-07T21:08:04.922Z"
+  "updateTime": "2026-12-08T20:37:49.310Z"
 }

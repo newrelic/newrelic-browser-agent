@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "Wed Oct 28 2026 17:40:42 GMT+0000 (Coordinated Universal Time)",
+  "lastUpdated": "Tue Dec 08 2026 19:06:44 GMT+0000 (Coordinated Universal Time)",
   "projectName": "New Relic Browser Agent",
   "projectUrl": "https://github.com/newrelic/newrelic-browser-agent",
   "includeOptDeps": true,
@@ -31,15 +31,15 @@
       "publisher": "Arjun Barrett",
       "email": "arjunbarrett@gmail.com"
     },
-    "web-vitals@6.2.1": {
+    "web-vitals@6.2.3": {
       "name": "web-vitals",
-      "version": "6.2.1",
-      "range": "6.2.1",
+      "version": "6.2.3",
+      "range": "6.2.3",
       "licenses": "Apache-2.0",
       "repoUrl": "https://github.com/GoogleChrome/web-vitals",
-      "versionedRepoUrl": "https://github.com/GoogleChrome/web-vitals/tree/v6.2.1",
+      "versionedRepoUrl": "https://github.com/GoogleChrome/web-vitals/tree/v6.2.3",
       "licenseFile": "node_modules/web-vitals/LICENSE",
-      "licenseUrl": "https://github.com/GoogleChrome/web-vitals/blob/v6.2.1/LICENSE",
+      "licenseUrl": "https://github.com/GoogleChrome/web-vitals/blob/v6.2.3/LICENSE",
       "licenseTextSource": "file",
       "publisher": "Philip Walton",
       "email": "philip@philipwalton.com",

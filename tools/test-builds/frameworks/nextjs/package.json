@@ -4,8 +4,8 @@
   "main": "index.js",
   "license": "MIT",
   "dependencies": {
-    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.324.1.tgz",
-    "next": "16.4.3",
+    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.325.0.tgz",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -14,8 +14,8 @@
     "build": "next build && node inject-placeholders.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2"
   },

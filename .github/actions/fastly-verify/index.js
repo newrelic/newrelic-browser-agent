@@ -1,7 +1,7 @@
 import process from 'process'
 import fetch from 'node-fetch'
 import { args } from './args.js'
-import { loadManifest, matchesManifest, describeError } from '../shared-utils/integrity.js'
+import { loadManifest, matchesManifest, manifestKeyFor, describeError } from '../shared-utils/integrity.js'
 import { retryUntilOk } from '../shared-utils/retry.js'
 
 const manifest = args.manifest ? await loadManifest(args.manifest) : undefined
@@ -22,7 +22,7 @@ async function checkAsset (assetPath) {
 
   const buffer = Buffer.from(await response.arrayBuffer())
   if (buffer.toString('utf-8').trim().length === 0) return { ok: false, reason: 'Invalid contents' }
-  if (manifest && !matchesManifest(manifest, assetPath, buffer)) return { ok: false, reason: 'Content served does not match the integrity manifest' }
+  if (manifest && !matchesManifest(manifest, manifestKeyFor(assetPath, args.aliasVersion), buffer)) return { ok: false, reason: 'Content served does not match the integrity manifest' }
   return { ok: true }
 }
 

@@ -7,7 +7,7 @@ import { createStringAdders } from '../../../common/payloads/payloads'
 import { handle } from '../../../common/event-emitter/handle'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { SUPPORTABILITY_METRIC_CHANNEL } from '../../metrics/constants'
-import { AJAX_ID } from '../../ajax/constants'
+import { AJAX_ID, AJAX_STATUS_REASON } from '../../ajax/constants'
 import { NODE_TYPE } from '../constants'
 import { BelNode } from './bel-node'
 
@@ -28,6 +28,7 @@ export class AjaxNode extends BelNode {
     this.gql = ajaxEvent.gql
     this.targetAttributes = ajaxEvent.targetAttributes
     this[AJAX_ID] = ajaxEvent[AJAX_ID] // all AjaxRequest events should have a unique identifier to allow for easier grouping and analysis in the UI
+    this.statusReason = ajaxEvent.statusReason // only set when the request did not resolve normally, e.g. timed out or aborted
 
     // optional payload metadata attributes
     this.requestBody = ajaxEvent.requestBody
@@ -74,7 +75,8 @@ export class AjaxNode extends BelNode {
     }, { addKey: addStringRaw, addVal: addString })
 
     regularAttrs.push(...addCustomAttributes({
-      [AJAX_ID]: this[AJAX_ID]
+      [AJAX_ID]: this[AJAX_ID],
+      ...(this.statusReason ? { [AJAX_STATUS_REASON]: this.statusReason } : {})
     }, { addKey: addStringRaw, addVal: addStringRaw }))
 
     // Payload attributes: obfuscate then truncate

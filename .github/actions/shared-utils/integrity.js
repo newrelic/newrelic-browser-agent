@@ -32,6 +32,17 @@ export function matchesManifest (manifest, assetPath, contents) {
   return !!expected && expected === sha384(contents)
 }
 
+/**
+ * The manifest key an asset is checked against. A `-current` file is a copy of the loader of the version being released, so it is
+ * checked against that version's entry. Every other asset is checked against its own entry.
+ * @param {string} assetPath File path as served by the CDN.
+ * @param {string} [aliasVersion] Release version a `-current` file is a copy of.
+ * @returns {string}
+ */
+export function manifestKeyFor (assetPath, aliasVersion) {
+  return aliasVersion ? assetPath.replace(/-current(?=\.)/, `-${aliasVersion}`) : assetPath
+}
+
 /*
  * The entry-point loaders customers actually load: nr-loader-<type>-<version>.min.js (and the older nr-<type>-<version>.min.js
  * naming), with or without the polyfills variant. The unminified builds, sourcemaps, licenses and aggregate chunks are not matched.

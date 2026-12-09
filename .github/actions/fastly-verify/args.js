@@ -14,5 +14,8 @@ export const args = yargs(hideBin(process.argv))
   .string('manifest')
   .describe('manifest', 'Path to an integrity manifest. When provided, the content served by fastly must match the sha384 recorded for each asset.')
 
+  .string('alias-version')
+  .describe('alias-version', 'Release version that -current assets are copies of. Those assets are checked against that version\'s manifest entry.')
+
   .demandOption(['service', 'asset-path'])
   .argv

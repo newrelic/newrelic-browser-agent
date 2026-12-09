@@ -1,4 +1,4 @@
-import { isMinifiedLoader, planChecks, planAliases, aliasMayPointAt, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus, RELEASE_GRACE_MS } from '../../../.github/actions/shared-utils/integrity'
+import { manifestKeyFor, isMinifiedLoader, planChecks, planAliases, aliasMayPointAt, summarizeFindings, kindForStatus, isUrgent, sortReleasesNewestFirst, isWithinGrace, isPipelineActive, describeError, isAbsentStatus, RELEASE_GRACE_MS } from '../../../.github/actions/shared-utils/integrity'
 
 /**
  * Builds a release as the monitor sees it: a version and the keys of its integrity manifest.
@@ -322,5 +322,21 @@ describe('planAliases alias group name', () => {
     const names = planAliases([release]).map(p => p.name).sort()
 
     expect(names).toEqual(['1.2.x', '1.x.x', 'current'])
+  })
+})
+
+describe('manifestKeyFor', () => {
+  test('maps a -current loader to the versioned loader it is a copy of', () => {
+    expect(manifestKeyFor('nr-loader-spa-current.min.js', '1.325.0')).toBe('nr-loader-spa-1.325.0.min.js')
+    expect(manifestKeyFor('nr-loader-rum-polyfills-current.js', '1.325.0')).toBe('nr-loader-rum-polyfills-1.325.0.js')
+  })
+
+  test('leaves other assets alone', () => {
+    expect(manifestKeyFor('nr-loader-spa-1.325.0.min.js', '1.325.0')).toBe('nr-loader-spa-1.325.0.min.js')
+    expect(manifestKeyFor('nr-loader-spa-1.x.x.min.js', '1.325.0')).toBe('nr-loader-spa-1.x.x.min.js')
+  })
+
+  test('uses the asset as is when there is no alias version', () => {
+    expect(manifestKeyFor('nr-loader-spa-current.min.js')).toBe('nr-loader-spa-current.min.js')
   })
 })

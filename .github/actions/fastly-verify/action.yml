@@ -15,6 +15,9 @@ inputs:
   manifest:
     description: 'Optional path to an integrity manifest. When set, served content must match the recorded sha384 for each asset.'
     required: false
+  alias_version:
+    description: 'Optional release version that -current assets are copies of. Those assets are checked against that version''s manifest entry. Only used with a manifest.'
+    required: false
 
 runs:
   using: "composite"
@@ -28,6 +31,7 @@ runs:
         INPUT_SERVICE: ${{ inputs.fastly_service }}
         INPUT_ASSET_PATH: ${{ inputs.asset_path }}
         INPUT_MANIFEST: ${{ inputs.manifest }}
+        INPUT_ALIAS_VERSION: ${{ inputs.alias_version }}
       run: |
         set -f
         assets=()
@@ -37,5 +41,6 @@ runs:
         done
         args=(--service "$INPUT_SERVICE" --asset-path "${assets[@]}")
         if [[ -n "$INPUT_MANIFEST" ]]; then args+=(--manifest "$INPUT_MANIFEST"); fi
+        if [[ -n "$INPUT_ALIAS_VERSION" ]]; then args+=(--alias-version "$INPUT_ALIAS_VERSION"); fi
         node "$GITHUB_ACTION_PATH/index.js" "${args[@]}"
       shell: bash

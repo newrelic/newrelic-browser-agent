@@ -33,10 +33,10 @@ export class Instrument extends InstrumentBase {
       if (!evt) return
       dispatchGlobalEvent({
         timeStamp: evt.timeStamp,
-        loaded: evt.target.readyState === 'complete',
+        loaded: evt.target?.readyState === 'complete',
         type: 'window',
         name,
-        data: evt.target.location + ''
+        ...(evt.target?.location && { data: evt.target.location + '' })
       })
     }
 

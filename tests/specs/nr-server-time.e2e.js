@@ -389,12 +389,10 @@ describe('NR Server Time', () => {
 })
 
 /**
- *
- * @param {Number} timestamp The timestamp from the event
- * @param {Object} pageTimings The timekeeper metadata
- * @param {Boolean} before If the timestamp should be evaluated as before or after the local stamp. (This only occurs when test cant get the actual origin times -- ex. IE11)
+ * A PageView's timestamp represents the page's (server adjusted) origin time rather than when the event was recorded, so it equals the corrected origin time exactly.
+ * @param {Object} query The query params of the page view event harvest
+ * @param {{correctedOriginTime: number, originTime: number}} pageTimings The timekeeper metadata
  */
-/* A PageView's timestamp represents the page's (server adjusted) origin time rather than when the event was recorded, so it equals the corrected origin time exactly. */
 function testPageViewTimestamp (query, { correctedOriginTime, originTime }) {
   expect(parseInt(query.rst, 10)).toBeGreaterThan(0)
   expect(query.timestamp).toMatch(/^\d{13}$/)
@@ -403,6 +401,12 @@ function testPageViewTimestamp (query, { correctedOriginTime, originTime }) {
   expect(Math.abs(parseInt(query.timestamp, 10) - originTime + 3600000)).toBeLessThan(10000)
 }
 
+/**
+ *
+ * @param {Number} timestamp The timestamp from the event
+ * @param {Object} pageTimings The timekeeper metadata
+ * @param {Boolean} before If the timestamp should be evaluated as before or after the local stamp. (This only occurs when test cant get the actual origin times -- ex. IE11)
+ */
 function testTimeExpectations (timestamp, pageTimings, before) {
   const { correctedOriginTime, originTime } = (pageTimings || {})
 

@@ -9,9 +9,6 @@ import { EventAggregator } from '../../src/common/aggregate/event-aggregator'
 
 const entityGuid = faker.string.uuid()
 
-/** Fake agents created in this test file, so the stubbed Connector request can prime their TimeKeeper (see setupAgent). */
-const fakeAgents = []
-
 /**
  * Sets up a new agent for component testing. This should be called only
  * once per test file. Jest runs each set file in an isolated context but
@@ -69,7 +66,6 @@ export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderC
     fakeAgent.runtime.timeKeeper.processRumRequest({}, 450, 600, Date.now())
   }
   fakeAgent.features = {}
-  fakeAgents.push(fakeAgent)
   fakeAgent.sharedAggregator = new EventAggregator()
 
   // Spy at the prototype level (rather than on an instance) for both classes, since no instance may exist
@@ -84,11 +80,12 @@ export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderC
     const connectSpy = jest.spyOn(Connector.prototype, 'makeConnectRequest')
     if (stubConnect) {
       /* The Connector swaps in a fresh TimeKeeper before connecting; mimic a completed connect by readying it, so
-      features under test can still convert timestamps the way they could before the Connector ran in component tests. */
+      features under test can still convert timestamps the way they could before the Connector ran in component tests.
+      Only the agent created by this setupAgent() call is readied (the Connector's own agent reference is private, so the
+      stub can't look its owner up), which keeps agents from earlier calls in the same file untouched. */
       connectSpy.mockImplementation(() => {
-        fakeAgents.forEach(agent => {
-          if (agent.runtime.timeKeeper && !agent.runtime.timeKeeper.ready) agent.runtime.timeKeeper.processRumRequest({}, 450, 600, Date.now())
-        })
+        const { timeKeeper } = fakeAgent.runtime
+        if (timeKeeper && !timeKeeper.ready) timeKeeper.processRumRequest({}, 450, 600, Date.now())
         return false
       })
     }

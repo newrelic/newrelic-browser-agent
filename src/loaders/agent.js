@@ -58,9 +58,7 @@ export class Agent extends AgentBase {
     setNREUMInitializedAgent(this.agentIdentifier, this) // append this agent onto the global NREUM.initializedAgents
 
     this.desiredFeatures = new Set(options.features || []) // expected to be a list of static Instrument/InstrumentBase classes, see "spa.js" for example
-    // For Now... ALL agents must make the rum call whether the page_view_event feature was enabled or not.
-    // NR1 creates an index on the rum call, and if not seen for a few days, will remove the browser app!
-    // Future work is being planned to evaluate removing this behavior from the backend, but for now we must ensure this call is made
+    /* page_view_event is part of every agent's desired features, but it is subject to the same `init.page_view_event.enabled` gate as any other feature in run() below. */
     this.desiredFeatures.add(PageViewEvent)
 
     configure(this, options, options.loaderType || 'agent') // add api, exposed, and other config properties

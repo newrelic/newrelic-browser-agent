@@ -70,8 +70,8 @@ made, check whether you rebuilt with `build:all` rather than just
 
 ### Known flakiness source: auto-captured log sampling
 
-`tools/testing-server/constants.js` (`rumFlags`, `getNextLogValue`) cycles a
-shared, process-global counter across every RUM/connect call in the whole test
+`tools/testing-server/constants.js` (`connectResponse`/`rumFlags`, `getNextLogValue`) cycles a
+shared, process-global counter across every connect call in the whole test
 run to pick the auto-captured logging sample rate (OFF/ERROR/WARN/INFO/DEBUG/TRACE).
 Any e2e test that asserts on auto-captured `console.log` activity in the
 harvested `logs` payload is flaky — or deterministically fails when run alone
@@ -79,8 +79,8 @@ with `.only` — unless it pins the rate first. Before `browser.url(...)`:
 
 ```js
 await browser.testHandle.scheduleReply('bamServer', {
-  test: testRumRequest,
-  body: JSON.stringify(rumFlags({ log: LOGGING_MODE.INFO, logapi: LOGGING_MODE.INFO }))
+  test: testConnectRequest,
+  body: JSON.stringify(connectResponse({ log: LOGGING_MODE.INFO, logapi: LOGGING_MODE.INFO }))
 })
 ```
 

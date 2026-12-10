@@ -1,38 +1,43 @@
-import { testRumRequest, testMetricsRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { testConnectRequest, testMetricsRequest } from '../../../tools/testing-server/utils/expect-tests'
 
 describe('basic pve capturing', () => {
-  let rumCapture
+  let connectCapture
   let metricsCapture
 
   beforeEach(async () => {
-    [rumCapture, metricsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [
-      { test: testRumRequest },
+    [connectCapture, metricsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [
+      { test: testConnectRequest },
       { test: testMetricsRequest }
     ])
   })
 
-  it('should report SMs when RUM call fails to browser connect service', async () => {
-    // will reply with http status 500 to fake error response from browser connect service
+  afterEach(async () => {
+    await browser.testHandle.clearScheduledReplies('bamServer')
+    await browser.destroyAgentSession()
+  })
+
+  it('should report SMs when the browser connect service call fails', async () => {
+    // will reply with a non-retryable http status to fake an error response from browser connect service (retryable statuses are covered in connector/index.e2e.js)
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      statusCode: 500,
+      test: testConnectRequest,
+      statusCode: 400,
       permanent: true
     })
 
-    // visit the webpage, not waiting for agent load since we don't expect the rum feature to load properly
+    // visit the webpage, not waiting for agent load since we don't expect the agent to activate properly
     await browser.url(await browser.testHandle.assetURL('instrumented.html'))
 
-    // wait for rum response harvest
-    const rumHarvest = await rumCapture.waitForResult({ totalCount: 1 })
+    // wait for connect response
+    const connectHarvest = await connectCapture.waitForResult({ totalCount: 1 })
 
-    // RUM harvest should have the expected http status code from the bam server
-    expect(rumHarvest[0].reply.statusCode).toBe(500)
+    // connect harvest should have the expected http status code from the bam server
+    expect(connectHarvest[0].reply.statusCode).toBe(400)
 
     // wait for supportability metrics harvest
     const smHarvest = await metricsCapture.waitForResult({ totalCount: 1 })
 
     // check for expected properties on status code supportability metric
-    const smHarvestStatusCode = smHarvest[0].request.body.sm.find(sm => sm.params.name === 'BCS/Error/500')
+    const smHarvestStatusCode = smHarvest[0].request.body.sm.find(sm => sm.params.name === 'BCS/Error/400')
     expect(smHarvestStatusCode).toBeDefined()
     expect(smHarvestStatusCode.stats).toBeDefined()
     expect(smHarvestStatusCode.stats.c).toBe(1)

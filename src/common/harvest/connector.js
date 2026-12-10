@@ -23,7 +23,6 @@ export class Connector {
   #numOfAttempts = 0
 
   constructor (agentRef) {
-    if (!agentRef.init.feature_flags.includes('rum_v2')) return // the Connector does not run in v1; legacy PVE has its own BCS handling
     this.#agentRef = agentRef
     agentRef.runtime.timeKeeper = new TimeKeeper(agentRef.runtime.session)
 

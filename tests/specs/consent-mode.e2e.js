@@ -61,6 +61,39 @@ describe('consent mode', () => {
       expect(rumHarvests.length).toBeGreaterThan(0)
     })
 
+    it('should harvest the PVE promptly after consent rather than waiting on the next harvest interval', async () => {
+      /* A long harvest interval means only the immediate harvest triggered by consent() can deliver the PVE inside the wait below. */
+      await browser.url(await browser.testHandle.assetURL('instrumented.html', { init: { ...consentModeConfig.init, harvest: { interval: 60 } } }))
+        .then(() => browser.waitForWindowLoad())
+        .then(() => browser.waitForFeatureAggregate(FEATURE_NAMES.pageViewEvent))
+
+      await browser.execute(function () {
+        newrelic.consent()
+      })
+
+      const rumHarvests = await rumCapture.waitForResult({ totalCount: 1, timeout: HARVEST_TIMEOUT })
+      expect(rumHarvests.length).toEqual(1)
+    })
+
+    it('should not harvest the PVE again when consent is given repeatedly', async () => {
+      await browser.url(await browser.testHandle.assetURL('instrumented.html', { init: { ...consentModeConfig.init, harvest: { interval: 60 } } }))
+        .then(() => browser.waitForWindowLoad())
+        .then(() => browser.waitForFeatureAggregate(FEATURE_NAMES.pageViewEvent))
+
+      await browser.execute(function () {
+        newrelic.consent()
+      })
+      await rumCapture.waitForResult({ totalCount: 1, timeout: HARVEST_TIMEOUT })
+
+      await browser.execute(function () {
+        newrelic.consent()
+        newrelic.consent()
+      })
+
+      const rumHarvests = await rumCapture.waitForResult({ timeout: HARVEST_TIMEOUT })
+      expect(rumHarvests.length).toEqual(1) // the PVE buffer was already drained, so there is nothing further to send
+    })
+
     it('should not harvest data if consent is not given', async () => {
       await browser.url(await browser.testHandle.assetURL('instrumented.html', consentModeConfig))
         .then(() => browser.waitForWindowLoad())

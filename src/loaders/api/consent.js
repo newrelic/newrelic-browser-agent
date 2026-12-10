@@ -17,14 +17,11 @@ export function setupConsentAPI (agent) {
     handle(prefix + CONSENT, [accept], undefined, 'session', agent.ee) // sets session state (if available)
     agent.runtime.consented = accept // sets runtime state
 
-    /** if consent is granted, attempt to make a PageView event harvest if one has not already been made */
+    /* If consent is granted, report the PageView event promptly rather than waiting on the next harvest interval. This is a no-op if its payload was already sent or isn't buffered yet. */
     if (accept) {
       const pveInst = agent.features.page_view_event
-      pveInst.onAggregateImported.then((loaded) => {
-        const pveAgg = pveInst.featAggregate
-        if (loaded && !pveAgg.sentRum) {
-          pveAgg.sendRum?.() // only the old v1 aggregate has a sendRum method that acts as a blocker for the rest of the agent; v2 aggregate will auto report when harvester becomes unblocked
-        }
+      pveInst?.onAggregateImported.then((loaded) => {
+        if (loaded) agent.runtime.harvester.triggerHarvestFor(pveInst.featAggregate)
       })
     }
   }, agent)

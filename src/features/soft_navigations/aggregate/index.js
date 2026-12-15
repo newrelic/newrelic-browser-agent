@@ -5,6 +5,7 @@
 import { handle } from '../../../common/event-emitter/handle'
 import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { webdriverDetected } from '../../../common/util/webdriver-detection'
+import { warn } from '../../../common/util/console'
 import { loadTime } from '../../../common/vitals/load-time'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { AggregateBase } from '../../utils/aggregate-base'
@@ -243,38 +244,46 @@ export class Aggregate extends AggregateBase {
         this.associatedInteraction = thisClass.getInteractionFor(time)
         if (this.associatedInteraction?.trigger === IPL_TRIGGER_NAME) this.associatedInteraction = null // the api get-interaction method cannot target IPL
         if (!this.associatedInteraction) {
-        // This new api-driven interaction will be the target of any subsequent .interaction() call, until it is closed by EITHER .end() OR the regular url>dom change process.
-          this.associatedInteraction = thisClass.interactionInProgress = new Interaction(API_TRIGGER_NAME, Math.floor(time), thisClass.latestRouteSetByApi)
-          thisClass.domObserver.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true }) // start observing for DOM changes like a regular UI-driven interaction
-          thisClass.setClosureHandlers()
+          // document.body can be momentarily null (e.g. a router that replaces it asynchronously).
+          if (document.body instanceof Node) {
+            // Only create an interaction if the document.body is present at the handler's execution time.
+            // This new api-driven interaction will be the target of any subsequent .interaction() call, until it is closed by EITHER .end() OR the regular url>dom change process.
+            this.associatedInteraction = thisClass.interactionInProgress = new Interaction(API_TRIGGER_NAME, Math.floor(time), thisClass.latestRouteSetByApi)
+            thisClass.domObserver.observe(document.body, { attributes: true, childList: true, subtree: true, characterData: true }) // start observing for DOM changes like a regular UI-driven interaction
+            thisClass.setClosureHandlers()
+          } else {
+            warn(83, { trigger: 'api', readyState: document.readyState, body: document.body })
+            thisClass.reportSupportabilityMetric('SoftNav/Interaction/NoBody/api')
+          }
         }
       }
-      if (waitForEnd === true) {
+      if (waitForEnd === true && this.associatedInteraction) {
         this.associatedInteraction.keepOpenUntilEndApi = true
         clearTimeout(this.associatedInteraction.cancellationTimer) // get rid of the auto-cancel 30s timer for UI ixns when users specify waitForEnd manual override
       }
     }, thisClass.featureName, thisClass.ee)
-    registerHandler(INTERACTION_API + 'end', function (timeNow) { this.associatedInteraction.done(timeNow, true) }, thisClass.featureName, thisClass.ee)
-    registerHandler(INTERACTION_API + 'save', function () { this.associatedInteraction.forceSave = true }, thisClass.featureName, thisClass.ee)
-    registerHandler(INTERACTION_API + 'ignore', function () { this.associatedInteraction.forceIgnore = true }, thisClass.featureName, thisClass.ee)
+    registerHandler(INTERACTION_API + 'end', function (timeNow) { this.associatedInteraction?.done(timeNow, true) }, thisClass.featureName, thisClass.ee)
+    registerHandler(INTERACTION_API + 'save', function () { if (this.associatedInteraction) this.associatedInteraction.forceSave = true }, thisClass.featureName, thisClass.ee)
+    registerHandler(INTERACTION_API + 'ignore', function () { if (this.associatedInteraction) this.associatedInteraction.forceIgnore = true }, thisClass.featureName, thisClass.ee)
 
     registerHandler(INTERACTION_API + 'getContext', function (time, callback) {
-      if (typeof callback !== 'function') return
+      if (typeof callback !== 'function' || !this.associatedInteraction) return
       setTimeout(() => callback(this.associatedInteraction.customDataByApi), 0)
     }, thisClass.featureName, thisClass.ee)
     registerHandler(INTERACTION_API + 'onEnd', function (time, callback) {
-      if (typeof callback !== 'function') return
+      if (typeof callback !== 'function' || !this.associatedInteraction) return
       this.associatedInteraction.onDone.push(callback)
     }, thisClass.featureName, thisClass.ee)
 
     registerHandler(INTERACTION_API + 'actionText', function (time, newActionText) {
-      if (newActionText) this.associatedInteraction.customAttributes.actionText = newActionText
+      if (newActionText && this.associatedInteraction) this.associatedInteraction.customAttributes.actionText = newActionText
     }, thisClass.featureName, thisClass.ee)
     registerHandler(INTERACTION_API + 'setName', function (time, name, trigger) {
+      if (!this.associatedInteraction) return
       if (name) this.associatedInteraction.customName = name
       if (trigger) this.associatedInteraction.trigger = trigger
     }, thisClass.featureName, thisClass.ee)
-    registerHandler(INTERACTION_API + 'setAttribute', function (time, key, value) { this.associatedInteraction.customAttributes[key] = value }, thisClass.featureName, thisClass.ee)
+    registerHandler(INTERACTION_API + 'setAttribute', function (time, key, value) { if (this.associatedInteraction) this.associatedInteraction.customAttributes[key] = value }, thisClass.featureName, thisClass.ee)
 
     registerHandler(INTERACTION_API + 'routeName', function (time, newRouteName) { // notice that this fn tampers with the ixn IP, not with the linked ixn
       thisClass.latestRouteSetByApi = newRouteName

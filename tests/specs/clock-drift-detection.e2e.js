@@ -53,7 +53,9 @@ describe('Clock Drift Detection', () => {
       return {
         perfNow,
         dateNow,
-        convertedTimestamp: timeKeeper.convertRelativeTimestamp(perfNow)
+        convertedTimestamp: timeKeeper.convertRelativeTimestamp(perfNow),
+        /* Offset the agent applies to move device-local time to NR server time. Real devices can have clocks several seconds off the test server's. */
+        localTimeDiff: timeKeeper.localTimeDiff
       }
     })
 
@@ -105,11 +107,11 @@ describe('Clock Drift Detection', () => {
 
     // The converted timestamp should be close to Date.now() because it includes drift correction
     const timestampDifference = Math.abs(afterDrift.convertedTimestamp - afterDrift.dateNow)
-    expect(timestampDifference).toBeLessThan(150) // Allow small tolerance for execution time
+    expect(timestampDifference).toBeLessThan(1000) // Drift is measured once per >1s change, so it can lag Date.now() by a wdio round trip
 
     // convertAbsoluteTimestamp should give us back approximately performance.now() (subtracting drift)
     const absoluteDifference = Math.abs(afterDrift.convertedAbsolute - afterDrift.perfNow)
-    expect(absoluteDifference).toBeLessThan(150)
+    expect(absoluteDifference).toBeLessThan(1000)
 
     // Small delay to ensure page actions are buffered
     await browser.pause(100)
@@ -156,12 +158,13 @@ describe('Clock Drift Detection', () => {
 
     // The before-drift page action timestamp should be close to its dateNow
     // (no drift correction needed since drift hadn't happened yet)
-    const beforeActionDiff = Math.abs(beforeAction.timestamp - beforeAction.dateNow)
+    /* Event timestamps are corrected to NR server time, so compare against the device clock minus the agent's own local/server offset */
+    const beforeActionDiff = Math.abs(beforeAction.timestamp - (beforeAction.dateNow - beforeDrift.localTimeDiff))
     expect(beforeActionDiff).toBeLessThan(1000) // Allow 1 second tolerance due to network time for wdio tests
 
     // The after-drift page action timestamp should be close to its dateNow
     // It should be corrected to current time, NOT 4 hours behind
-    const afterActionDiff = Math.abs(afterAction.timestamp - afterAction.dateNow)
+    const afterActionDiff = Math.abs(afterAction.timestamp - (afterAction.dateNow - beforeDrift.localTimeDiff))
     expect(afterActionDiff).toBeLessThan(1000) // Should be corrected to current time
 
     // Verify the difference between the two page actions is approximately the drift amount
@@ -186,7 +189,7 @@ describe('Clock Drift Detection', () => {
       sm.params.name === 'Generic/TimeKeeper/ClockDrift/Detected'
     )
     expect(driftMetric).toBeDefined()
-    expect(driftMetric.stats.t).toBeGreaterThan(14400000) // Should report ~4 hours of drift
+    expect(driftMetric.stats.t).toBeGreaterThanOrEqual(14400000) // Should report ~4 hours of drift (can be exactly 4h when the browser coarsens timers, e.g. Safari)
   })
 
   it('should NOT detect drift with normal server time offset', async () => {

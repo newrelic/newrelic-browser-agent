@@ -5,18 +5,18 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.324.1.tgz",
-    "svelte": "5.57.3"
+    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.325.1.tgz",
+    "svelte": "5.60.2"
   },
   "scripts": {
     "build": "svelte-check && vite build"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "7.3.1",
-    "@types/node": "26.6.5",
-    "svelte-check": "4.7.7",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "26.6.11",
+    "svelte-check": "4.7.9",
     "typescript": "6.0.3",
-    "vite": "8.3.5"
+    "vite": "8.4.2"
   },
   "keywords": [],
   "description": ""

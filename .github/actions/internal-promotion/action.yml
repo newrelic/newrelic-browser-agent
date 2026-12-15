@@ -14,12 +14,6 @@ inputs:
   nrba_released_script_url:
     description: 'URL for the script to use as the released version NRBA loader.'
     required: true
-  aws_access_key_id:
-    description: 'AWS access key id used for authentication.'
-    required: true
-  aws_secret_access_key:
-    description: 'AWS secret access key used for authentication.'
-    required: true
   aws_region:
     description: "AWS region where S3 bucket is located."
     required: false
@@ -40,22 +34,25 @@ runs:
     - run: echo '=========================== Building Released Asset ==========================='
       shell: bash
     - name: Install dependencies
-      run: npm install --silent --no-progress --prefix $GITHUB_ACTION_PATH/..
+      run: npm ci --silent --no-progress --ignore-scripts --prefix $GITHUB_ACTION_PATH/..
       shell: bash
     - name: Build released asset
       id: build-released
       env:
-        AWS_ACCESS_KEY_ID: ${{ inputs.aws_access_key_id }}
-        AWS_SECRET_ACCESS_KEY: ${{ inputs.aws_secret_access_key }}
+        INPUT_NR_ENVIRONMENT: ${{ inputs.nr_environment }}
+        INPUT_RELEASED_URL: ${{ inputs.nrba_released_script_url }}
+        INPUT_APP_ID: ${{ inputs.nrba_app_id }}
+        INPUT_LICENSE_KEY: ${{ inputs.nrba_license_key }}
+        INPUT_REGION: ${{ inputs.aws_region }}
+        INPUT_BUCKET: ${{ inputs.aws_bucket_name }}
       run: |
-        node $GITHUB_ACTION_PATH/index.js \
-          --environment ${{ inputs.nr_environment }} \
-          --released ${{ inputs.nrba_released_script_url }} \
-          --app-id ${{ inputs.nrba_app_id }} \
-          --license-key ${{ inputs.nrba_license_key }} \
-          --region ${{ inputs.aws_region }} \
-          --bucket ${{ inputs.aws_bucket_name }} \
-          --role ${{ inputs.aws_role }}
+        node "$GITHUB_ACTION_PATH/index.js" \
+          --environment "$INPUT_NR_ENVIRONMENT" \
+          --released "$INPUT_RELEASED_URL" \
+          --app-id "$INPUT_APP_ID" \
+          --license-key "$INPUT_LICENSE_KEY" \
+          --region "$INPUT_REGION" \
+          --bucket "$INPUT_BUCKET"
       shell: bash
 
     - run: echo '=========================== Uploading Released Asset ==========================='
@@ -64,8 +61,6 @@ runs:
       id: s3-upload
       uses: ./.github/actions/s3-upload
       with:
-        aws_access_key_id: ${{ inputs.aws_access_key_id }}
-        aws_secret_access_key: ${{ inputs.aws_secret_access_key }}
         aws_role: ${{ inputs.aws_role }}
         aws_bucket_name: ${{ inputs.aws_bucket_name }}
         local_dir: $GITHUB_WORKSPACE/temp/internal-promotion
@@ -73,7 +68,9 @@ runs:
 
     - name: Gather purge paths
       id: purge-paths
-      run: echo "results=$(echo '${{ steps.s3-upload.outputs.results }}' | jq -j '.[].Key | select(. | test(".*?\\.js$")) + " "')" >> $GITHUB_OUTPUT
+      env:
+        S3_RESULTS: ${{ steps.s3-upload.outputs.results }}
+      run: echo "results=$(printf '%s' "$S3_RESULTS" | jq -j '.[].Key | select(. | test(".*?\\.js$")) + " "')" >> $GITHUB_OUTPUT
       shell: bash
 
     - run: echo '=========================== Purging Fastly Cache ==========================='

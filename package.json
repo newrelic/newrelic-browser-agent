@@ -1,6 +1,6 @@
 {
   "name": "@newrelic/browser-agent",
-  "version": "1.324.1",
+  "version": "1.325.1",
   "private": false,
   "author": "New Relic Browser Agent Team <browser-agent@newrelic.com>",
   "description": "New Relic Browser Agent",
@@ -229,7 +229,7 @@
   "dependencies": {
     "@newrelic/rrweb": "^1.1.2",
     "fflate": "0.8.3",
-    "web-vitals": "6.2.1"
+    "web-vitals": "6.2.3"
   },
   "devDependencies": {
     "@babel/cli": "^7.23.4",
@@ -290,8 +290,12 @@
     "webpack-cli": "^6.0.1",
     "yargs": "^17.7.2"
   },
+  "publishConfig": {
+    "provenance": true
+  },
   "files": [
     "dist",
+    "!dist/tsconfig.tsbuildinfo",
     "src",
     "tools/bundler-tools",
     "LICENSE",

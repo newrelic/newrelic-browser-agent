@@ -670,6 +670,37 @@ describe('Register API - Manifest', () => {
     expect(mfeAjaxEvents.some(event => event.path?.startsWith('/mock/manifest-root-secondary'))).toBe(true)
   })
 
+  it('does not start the MicroFrontEndTiming window at a registrar script that is not in the manifest', async () => {
+    /* The registrar fetches first and registers the MFE; the MFE's own file is only requested several seconds later,
+       like a user navigating to an MFE well after page load. The manifest is the sole source of truth for timing, so
+       timeToFetch/timeToLoad must describe the MFE's file, not the gap back to the registrar's fetch. */
+    const [mfeInsightsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [
+      { test: testMFEInsRequest }
+    ])
+
+    await browser.url(await browser.testHandle.assetURL('instrumented.html', {
+      init: { feature_flags: ['register'] }
+    })).then(() => browser.waitForAgentLoad())
+
+    await browser.execute(loadScript, './js/mfe/mfe-manifest-registrar-timing.js')
+    const gapMs = 3000
+    await browser.pause(gapMs)
+    await browser.execute(loadScript, './js/mfe/mfe-manifest-registrar-secondary.js')
+    await browser.pause(500)
+    await browser.execute(function () { window.manifestRegistrarTimingApi.deregister() })
+
+    const insightsHarvests = await mfeInsightsCapture.waitForResult({ timeout: 10000 })
+    const timing = insightsHarvests
+      .flatMap(({ request: { body } }) => body.ins)
+      .find(event => event.eventType === 'MicroFrontEndTiming' && event['source.id'] === 'manifest-registrar-timing-mfe')
+
+    expect(timing).toBeDefined()
+    expect(timing.assetUrl).toContain('mfe-manifest-registrar-secondary.js')
+    expect(timing.timeToFetch).toBeGreaterThan(0)
+    expect(timing.timeToFetch).toBeLessThan(gapMs)
+    expect(timing.timeToLoad).toBeLessThan(gapMs)
+  })
+
   it('never attributes a registrar script\'s own activity to an MFE it registers with a manifest excluding itself', async () => {
     // A platform-level registrar script calls register() on behalf of an MFE, using a manifest that names only the
     // MFE's own file -- never the registrar's own file. The registrar's own error/log/ajax activity must never

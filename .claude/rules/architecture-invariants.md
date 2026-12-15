@@ -41,8 +41,14 @@ would attribute to every MFE it registered (since the caller-script fallback
 was previously OR'd with manifest matching), even though the registrar script
 doesn't belong to any MFE team.
 
+The same holds for `MicroFrontEndTiming` when `timingMethod` is `'scripts'`
+or `'all'`: once a matched manifest asset resolves, `applyManifestTimings`
+replaces the caller script's fetch/script window with the manifest's (it only
+falls back to the caller script while nothing has matched). Otherwise every MFE
+registered by a shell script would start its window at the shell's own fetch.
+
 **If this needs revisiting:** the invariant is "if `target.manifest` is
-present, it is the sole source of truth for attribution — no caller-script
-fallback." Tests: unit cases in `tests/unit/common/util/v2.test.js`
-("registrar scenario"), e2e in `tests/specs/api/register/manifest.e2e.js`
+present, it is the sole source of truth for attribution and timing — no
+caller-script fallback." Tests: unit cases in `tests/unit/common/util/v2.test.js`
+("registrar scenario"; timing cases in `tests/unit/common/util/script-tracker.test.js`), e2e in `tests/specs/api/register/manifest.e2e.js`
 ("never attributes a registrar script's own activity...").

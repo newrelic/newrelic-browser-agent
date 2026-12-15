@@ -103,6 +103,23 @@ console.log('##########################')
 console.log('# Starting git processes #')
 console.log('##########################')
 
+/*
+ * A re-run of the release after the release notes PR was already merged would otherwise try to add the same file again and
+ * fail or open a duplicate PR. If the notes are already on the base branch there is nothing left to do.
+ */
+try {
+  await octokit.rest.repos.getContent({
+    owner: DOCS_SITE_GITHUB_OWNER,
+    repo: DOCS_SITE_GITHUB_REPO,
+    path: path.join(RELEASE_NOTES_PATH, `browser-agent-${args.tag}.mdx`),
+    ref: DOCS_SITE_REPO_BASE
+  })
+  console.log(`Release notes for ${args.tag} already exist on ${DOCS_SITE_REPO_BASE}, skipping.`)
+  process.exit(0)
+} catch (error) {
+  if (error.status !== 404) throw error
+}
+
 // Setup the directory for the docs website repo
 await fs.promises.rm(DOCS_CLONE_PATH, { force: true, recursive: true })
 await fs.promises.mkdir(DOCS_CLONE_PATH, { recursive: true })

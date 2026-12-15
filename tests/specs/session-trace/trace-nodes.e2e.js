@@ -1,5 +1,5 @@
-import { rumFlags } from '../../../tools/testing-server/constants.js'
-import { testBlobTraceRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests.js'
+import { connectResponse } from '../../../tools/testing-server/constants.js'
+import { testBlobTraceRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests.js'
 import { stConfig } from '../util/helpers.js'
 import { JSONPath } from 'jsonpath-plus'
 
@@ -10,8 +10,8 @@ describe('Trace nodes', () => {
     sessionTraceCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testBlobTraceRequest })
 
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ sr: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ sr: 0 }))
     })
   })
 
@@ -41,8 +41,8 @@ describe('Trace nodes', () => {
   it('are not stored for events when trace is not on', async () => {
     await browser.testHandle.clearScheduledReplies('bamServer')
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ st: 0, sts: 0, sr: 0, spa: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ st: 0, sts: 0, sr: 0, spa: 0 }))
     })
 
     const url = await browser.testHandle.assetURL('pagehide.html', stConfig())

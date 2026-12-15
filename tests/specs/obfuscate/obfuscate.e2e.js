@@ -1,6 +1,6 @@
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
-import { rumFlags } from '../../../tools/testing-server/constants'
-import { testAjaxEventsRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testRumRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
+import { testAjaxEventsRequest, testBlobTraceRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testRumRequest, testConnectRequest, testTimingEventsRequest } from '../../../tools/testing-server/utils/expect-tests'
 
 const config = {
   init: {
@@ -37,8 +37,8 @@ describe('obfuscate rules', () => {
 
   beforeEach(async () => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE })),
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE })),
       permanent: true
     })
     ;[rumCapture, timingEventsCapture, ajaxEventsCapture, errorsCapture, insightsCapture, tracesCapture, interactionEventsCapture, logsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [

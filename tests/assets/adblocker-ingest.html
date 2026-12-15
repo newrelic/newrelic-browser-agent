@@ -17,7 +17,7 @@
       XMLHttpRequest.prototype.send = function () {
         var url = urlCache[this]
         var result = xhrSend.apply(this, arguments)
-        if (/\/1\/[\w-_]*\?/.test(url)) {
+        if (/\/browser\/connect\/2\/[\w-_]*\?/.test(url)) {
           var xhr = this
           setTimeout(function () { xhr.abort() }, 1)
         }
@@ -28,6 +28,6 @@
     {init} {config} {loader}
   </head>
   <body>
-    This page simulates the ingest XHR calls being blocked by aborting the rum call.
+    This page simulates the ingest XHR calls being blocked by aborting the browser connect call.
   </body>
 </html>

@@ -7,72 +7,43 @@ import { addPT, addPN } from '../../../common/timing/nav-timing'
 import { stringify } from '../../../common/util/stringify'
 import * as CONSTANTS from '../constants'
 import { getActivatedFeaturesFlags } from './initialized-features'
-import { activateFeatures } from '../../../common/util/feature-flags'
-import { warn } from '../../../common/util/console'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { firstContentfulPaint } from '../../../common/vitals/first-contentful-paint'
 import { firstPaint } from '../../../common/vitals/first-paint'
 import { timeToFirstByte } from '../../../common/vitals/time-to-first-byte'
-import { now } from '../../../common/timing/now'
-import { TimeKeeper } from '../../../common/timing/time-keeper'
-import { send } from '../../../common/harvest/send'
-import { canEnableSessionTracking } from '../../utils/feature-gates'
 import { Obfuscator } from '../../../common/util/obfuscate'
-import { FEATURE_NAMES, FEATURE_TO_ENDPOINT } from '../../../loaders/features/features'
-import { getSubmitMethod } from '../../../common/util/submit-data'
 import { webdriverDetected } from '../../../common/util/webdriver-detection'
 import { EVENT_TYPES } from '../../../common/constants/events'
 
 export class Aggregate extends AggregateBase {
   static featureName = CONSTANTS.FEATURE_NAME
 
+  #timeToFirstByte = 0
+  #firstByteToWindowLoad = 0 // our "frontend" duration
+  #firstByteToDomContent = 0 // our "dom processing" duration
+  #obfuscator
+
   constructor (agentRef) {
     super(agentRef, CONSTANTS.FEATURE_NAME)
-
-    this.isSessionTrackingEnabled = canEnableSessionTracking(agentRef.init) && !!agentRef.runtime.session
-    this.sentRum = false // flag to facilitate calling sendRum() once externally (by the consent API in agent-session.js)
-
-    this.timeToFirstByte = 0
-    this.firstByteToWindowLoad = 0 // our "frontend" duration
-    this.firstByteToDomContent = 0 // our "dom processing" duration
-    this.retries = 0
-
-    // Create obfuscator for page view events
-    this.obfuscator = new Obfuscator(agentRef, EVENT_TYPES.PVE)
-
-    agentRef.runtime.timeKeeper = new TimeKeeper(agentRef.runtime.session)
+    this.#obfuscator = new Obfuscator(agentRef, EVENT_TYPES.PVE)
 
     if (isBrowserScope) {
-      const cached = this.isSessionTrackingEnabled && agentRef.runtime.session?.state.cachedRumResponse
-      if (cached) {
-        const { app: cachedApp, ...cachedFlags } = cached
-
-        // set the agent runtime objects that require the rum response or entity guid
-        if (!Object.keys(this.agentRef.runtime.appMetadata).length) agentRef.runtime.appMetadata = cachedApp
-        this.drain()
-        agentRef.runtime.harvester.startTimer()
-        activateFeatures(cachedFlags, agentRef)
-      }
-
       timeToFirstByte.subscribe(({ value, attrs }) => {
         const navEntry = attrs.navigationEntry
-        this.timeToFirstByte = Math.max(value, this.timeToFirstByte)
-        this.firstByteToWindowLoad = Math.max(Math.round(navEntry.loadEventEnd - this.timeToFirstByte), this.firstByteToWindowLoad) // our "frontend" duration
-        this.firstByteToDomContent = Math.max(Math.round(navEntry.domContentLoadedEventEnd - this.timeToFirstByte), this.firstByteToDomContent) // our "dom processing" duration
+        this.#timeToFirstByte = Math.max(value, this.#timeToFirstByte)
+        this.#firstByteToWindowLoad = Math.max(Math.round(navEntry.loadEventEnd - this.#timeToFirstByte), this.#firstByteToWindowLoad) // our "frontend" duration
+        this.#firstByteToDomContent = Math.max(Math.round(navEntry.domContentLoadedEventEnd - this.#timeToFirstByte), this.#firstByteToDomContent) // our "dom processing" duration
       })
-      setTimeout(this.sendRum.bind(this), 0) // we want to sendRum after ttfb has reported something, but we dont want to wait forever incase TTFB fails to report in niche environments.
-    } else {
-      // worker agent build does not get TTFB values, use default 0 values
-      this.sendRum()
     }
+
+    this.waitForFlags(([])).then(() => {
+      const body = this.#obfuscator.traverseAndObfuscateEvents({ ja: { ...agentRef.info.jsAttributes, webdriverDetected } })
+      this.events.add(body)
+      this.drain()
+    })
   }
 
-  /**
-   *
-   * @param {Function} cb A function to run once the RUM call has finished - Defaults to activateFeatures
-   * @param {*} customAttributes custom attributes to attach to the RUM call - Defaults to info.js
-   */
-  sendRum (customAttributes = this.agentRef.info.jsAttributes) {
+  queryStringsBuilder () {
     const info = this.agentRef.info
     const measures = {}
 
@@ -80,28 +51,20 @@ export class Aggregate extends AggregateBase {
     if (info.applicationTime) measures.ap = info.applicationTime
 
     // These 3 values should've been recorded after load and before this func runs. They are part of the minimum required for PageView events to be created.
-    // Following PR #428, which demands that all agents send RUM call, these need to be sent even outside of the main window context where PerformanceTiming
+    // Following PR #428, which demands that the BA must drive entity indexing, these need to be sent even outside of the main window context where PerformanceTiming
     // or PerformanceNavigationTiming do not exists. Hence, they'll be filled in by 0s instead in, for example, worker threads that still init the PVE module.
-    measures.be = this.timeToFirstByte
-    measures.fe = this.firstByteToWindowLoad
-    measures.dc = this.firstByteToDomContent
+    measures.be = this.#timeToFirstByte
+    measures.fe = this.#firstByteToWindowLoad
+    measures.dc = this.#firstByteToDomContent
 
     const queryParameters = {
-      tt: info.ttGuid,
-      us: info.user,
-      ac: info.account,
-      pr: info.product,
+      at: info.atts,
       af: getActivatedFeaturesFlags(this.agentRef).join(','),
+      igp: this.agentRef.runtime.appMetadata.igp,
       ...measures,
-      xx: info.extra,
-      ua: info.userAttributes,
-      at: info.atts
+      fp: firstPaint.current.value,
+      fcp: firstContentfulPaint.current.value
     }
-
-    if (this.agentRef.runtime.session) queryParameters.fsh = Number(!this.agentRef.runtime.session.state.cachedRumResponse)
-
-    let body = this.obfuscator.traverseAndObfuscateEvents({ ja: { ...customAttributes, webdriverDetected } })
-
     if (globalScope.performance) {
       const navTimingEntry = getNavigationEntry()
       if (navTimingEntry) { // Navigation Timing level 2 API that replaced PerformanceTiming & PerformanceNavigation
@@ -118,133 +81,17 @@ export class Aggregate extends AggregateBase {
         queryParameters.perf = stringify(perf)
       }
     }
+    const { correctedOriginTime } = this.agentRef.runtime.timeKeeper
+    if (correctedOriginTime) queryParameters.timestamp = correctedOriginTime // a "PageView" is set to represent the page's (server adjusted) origin time rather than when event is recorded/harvested
 
-    queryParameters.fp = firstPaint.current.value
-    queryParameters.fcp = firstContentfulPaint.current.value
+    return queryParameters
+  }
 
-    this.queryStringsBuilder = () => { // this will be called by AggregateBase.makeHarvestPayload every time harvest is triggered to be qs
-      this.rumStartTime = now() // this should be reset at the beginning of each RUM call for proper timeKeeper calculation in coordination with postHarvestCleanup
-      const timeKeeper = this.agentRef.runtime.timeKeeper
-      if (timeKeeper?.ready) {
-        queryParameters.timestamp = Math.floor(timeKeeper.correctRelativeTimestamp(this.rumStartTime))
-      }
-      return queryParameters
-    }
-    this.events.add(body)
-
-    if (this.agentRef.runtime.harvester.triggerHarvestFor(this).ranSend) this.sentRum = true
+  get harvestEndpointVersion () {
+    return 2
   }
 
   serializer (eventBuffer) { // this is necessary because PVE sends a single item rather than an array; in the case of undefined, this prevents sending [null] as body
     return eventBuffer[0]
-  }
-
-  postHarvestCleanup ({ sent, status, responseText, xhr, retry }) {
-    const rumEndTime = now()
-    let app, flags
-    const hasCachedRumResponse = !!this.agentRef.runtime.session?.state.cachedRumResponse
-    try {
-      ({ app, ...flags } = JSON.parse(responseText))
-    } catch (error) {
-      // wont set entity stuff here, if main agent will later abort, if registered agent, nothing will happen
-      warn(53, error)
-    }
-
-    const shouldCacheResponse = this.isSessionTrackingEnabled && !hasCachedRumResponse && !!app
-    if (hasCachedRumResponse) {
-      let { app: cachedApp, ...cachedFlags } = this.agentRef.runtime.session.state.cachedRumResponse
-      app ??= cachedApp
-      flags = cachedFlags
-    }
-
-    super.postHarvestCleanup({ sent, retry: retry && !hasCachedRumResponse }) // this will set isRetrying & re-buffer the body if request is to be retried
-
-    if (this.isRetrying && this.retries++ < 1) { // Only retry once
-      setTimeout(() => this.agentRef.runtime.harvester.triggerHarvestFor(this), 5000) // Retry sending the RUM event after 5 seconds
-      return
-    }
-
-    if (status >= 400 || status === 0) {
-      warn(18, status)
-
-      // Get estimated payload size of our backlog
-      const textEncoder = new TextEncoder()
-      const payloadSize = Object.values(newrelic.ee.backlog).reduce((acc, value) => {
-        if (!value) return acc
-
-        const encoded = textEncoder.encode(value)
-        return acc + encoded.byteLength
-      }, 0)
-      const BCSError = 'BCS/Error/'
-      // Send SMs about failed RUM request
-      const sm = [{
-        params: {
-          name: BCSError + status
-        },
-        stats: {
-          c: 1
-        }
-      }, {
-        params: {
-          name: BCSError + 'Duration/Ms'
-        },
-        stats: {
-          c: 1,
-          t: rumEndTime - this.rumStartTime
-        }
-      }]
-      if (!hasCachedRumResponse) {
-        sm.push({
-          params: {
-            name: BCSError + 'Dropped/Bytes'
-          },
-          stats: {
-            c: 1,
-            t: payloadSize
-          }
-        })
-      }
-
-      send(this.agentRef, {
-        endpoint: FEATURE_TO_ENDPOINT[FEATURE_NAMES.metrics],
-        payload: { body: { sm } },
-        submitMethod: getSubmitMethod(),
-        featureName: FEATURE_NAMES.metrics
-      })
-
-      if (!hasCachedRumResponse) {
-        this.blocked = true
-        this.ee.abort()
-        return
-      }
-    } else if (shouldCacheResponse) {
-      this.agentRef.runtime.session.write({ cachedRumResponse: { app, ...flags } })
-    }
-
-    try {
-      const wasReady = this.agentRef.runtime.timeKeeper.ready
-
-      // will do nothing if already done
-      this.agentRef.runtime.timeKeeper.processRumRequest(xhr, this.rumStartTime, rumEndTime, app.nrServerTime)
-      if (!this.agentRef.runtime.timeKeeper.ready) throw new Error('TimeKeeper not ready')
-
-      // If timeKeeper's origin time is ahead of nrServerTime, then the timestamp is invalid. Report a supportability metric.
-      const timeDiff = this.agentRef.runtime.timeKeeper.correctedOriginTime - app.nrServerTime
-      if (wasReady && timeDiff > 0) {
-        this.reportSupportabilityMetric('Generic/TimeKeeper/InvalidTimestamp/Seen', timeDiff)
-      }
-    } catch (error) {
-      this.ee.abort()
-      this.blocked = true
-      warn(17, error)
-      return
-    }
-
-    // set the agent runtime objects that require the rum response or entity guid
-    if (!Object.keys(this.agentRef.runtime.appMetadata).length) this.agentRef.runtime.appMetadata = app
-
-    this.drain()
-    this.agentRef.runtime.harvester.startTimer()
-    activateFeatures(flags, this.agentRef)
   }
 }

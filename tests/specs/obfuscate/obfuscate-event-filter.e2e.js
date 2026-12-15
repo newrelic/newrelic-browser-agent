@@ -1,14 +1,14 @@
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
-import { rumFlags } from '../../../tools/testing-server/constants'
-import { testInsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
+import { testInsRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
 
 describe('obfuscate rules with eventFilter', () => {
   let insightsCapture
 
   beforeEach(async () => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE })),
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: LOGGING_MODE.TRACE, logapi: LOGGING_MODE.TRACE })),
       permanent: true
     })
     ;[insightsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [

@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import {
   testRumRequest,
+  testConnectRequest,
   testTimingEventsRequest,
   testMetricsRequest,
   testBlobTraceRequest,
@@ -12,7 +13,7 @@ import {
   testInsRequest,
   testInteractionEventsRequest
 } from '../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../tools/testing-server/constants'
+import { connectResponse } from '../../tools/testing-server/constants'
 import { getBrowserVersion, getElectronMode } from '../../tools/browsers-lists/utils.mjs'
 
 const RESULTS_DIR = path.resolve(__dirname, '../../.framework-results')
@@ -101,8 +102,8 @@ for (const framework of FRAMEWORKS) {
       // call, which can land below our INFO-level test log. Force both so this
       // test is deterministic.
       await browser.testHandle.scheduleReply('bamServer', {
-        test: testRumRequest,
-        body: JSON.stringify(rumFlags({ sr: 1, srs: 1, log: 5, logapi: 5 }))
+        test: testConnectRequest,
+        body: JSON.stringify(connectResponse({ sr: 1, srs: 1, log: 5, logapi: 5 }))
       })
 
       // The app fires its ajax/error/log/page-action triggers from a mount effect (not a click)

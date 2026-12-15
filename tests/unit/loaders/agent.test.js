@@ -80,25 +80,13 @@ beforeEach(() => {
   jest.doMock('../../../src/loaders/api/consent', () => ({ __esModule: true, setupConsentAPI: jest.fn() }))
 })
 
-describe('Agent run behavior with rum_v2', () => {
-  test('keeps page_view_event when rum_v2 is disabled even if feature is disabled', async () => {
+describe('Agent run behavior', () => {
+  test('skips page_view_event when the feature is disabled', async () => {
     const { Agent } = await import('../../../src/loaders/agent')
 
     new Agent({
       info: { licenseKey: 'license', applicationID: 'app-id' },
       init: { feature_flags: [] },
-      features: []
-    })
-
-    expect(mockPveCtor).toHaveBeenCalledTimes(1)
-  })
-
-  test('skips page_view_event when rum_v2 is enabled and feature is disabled', async () => {
-    const { Agent } = await import('../../../src/loaders/agent')
-
-    new Agent({
-      info: { licenseKey: 'license', applicationID: 'app-id' },
-      init: { feature_flags: ['rum_v2'] },
       features: []
     })
 

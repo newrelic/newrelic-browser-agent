@@ -22,9 +22,10 @@ const entityGuid = faker.string.uuid()
  * @param init
  * @param loaderConfig
  * @param runtime
+ * @param {boolean} [stubConnect=true] whether to stub out the Connector's network call. Pass false in tests that need to observe/drive the real connect request (e.g. by spying on `send`).
  * @returns {{aggregator: Aggregator, agentIdentifier: string, licenseKey: string}}
  */
-export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderConfig = {}, runtime = {} } = {}) {
+export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderConfig = {}, runtime = {}, stubConnect = true } = {}) {
   const agentIdentifier = faker.string.uuid()
 
   const eventEmitter = ee.get(agentIdentifier)
@@ -57,9 +58,9 @@ export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderC
   constructs a real Instrument before touching those properties, so pre-creating them here would just be
   guessing at values the real bootstrap is about to replace anyway. */
 
-  /* TimeKeeper is the one exception: it's normally created either by the rum_v2 Connector or by the v1 PVE
-  aggregate (see src/features/page_view_event/aggregate/index.js), so tests for any OTHER feature never
-  get one "for free" -- they need this fallback. */
+  /* TimeKeeper is the one exception: it's normally created by the Connector (see src/common/harvest/connector.js)
+  during bootstrap, so tests for any feature that doesn't await that bootstrap never get one "for free" -- they
+  need this fallback. */
   if (!fakeAgent.runtime.timeKeeper) {
     fakeAgent.runtime.timeKeeper = new TimeKeeper(fakeAgent.runtime.session)
     fakeAgent.runtime.timeKeeper.processRumRequest({}, 450, 600, Date.now())
@@ -71,8 +72,23 @@ export function setupAgent ({ agentOverrides = {}, info = {}, init = {}, loaderC
   // yet -- a prototype spy tracks calls on whichever instance `ensureRuntimeBootstrap` eventually creates.
   // Skip a class whose module is jest.mock()'d (automock assigns mocked methods per-instance, not on the
   // prototype), in which case every new instance already gets its own working jest.fn() for that method.
+  /* The Connector always runs during bootstrap, so its network call is stubbed out: component tests have no
+  connect service to talk to, and a failed connect would abort the agent. Tests that need the agent "activated"
+  provide `runtime.activatedFeatures` (or emit `rumresp`) themselves. */
   if (typeof Connector.prototype.makeConnectRequest === 'function') {
-    jest.spyOn(Connector.prototype, 'makeConnectRequest')
+    jest.spyOn(Connector.prototype, 'makeConnectRequest').mockRestore() // reset any stub left by a prior setupAgent() call in this file
+    const connectSpy = jest.spyOn(Connector.prototype, 'makeConnectRequest')
+    if (stubConnect) {
+      /* The Connector swaps in a fresh TimeKeeper before connecting; mimic a completed connect by readying it, so
+      features under test can still convert timestamps the way they could before the Connector ran in component tests.
+      Only the agent created by this setupAgent() call is readied (the Connector's own agent reference is private, so the
+      stub can't look its owner up), which keeps agents from earlier calls in the same file untouched. */
+      connectSpy.mockImplementation(() => {
+        const { timeKeeper } = fakeAgent.runtime
+        if (timeKeeper && !timeKeeper.ready) timeKeeper.processRumRequest({}, 450, 600, Date.now())
+        return false
+      })
+    }
   }
   if (typeof Harvester.prototype.triggerHarvestFor === 'function') {
     jest.spyOn(Harvester.prototype, 'triggerHarvestFor')

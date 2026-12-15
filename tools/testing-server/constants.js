@@ -83,6 +83,18 @@ module.exports.rumFlags = (flags = {}, app = {}) => ({
   }
 })
 
+/**
+ * Builds the body of a `browser/connect/2` response ({ config, app }), which is what the agent's Connector consumes to activate features.
+ * Accepts the same args as rumFlags. Use this (not rumFlags) when scheduling a reply for `testConnectRequest`.
+ * @param {Object} [flags] feature flag overrides, see rumFlags
+ * @param {Object} [app] app metadata overrides, see rumFlags
+ * @returns {{config: Object, app: Object}}
+ */
+module.exports.connectResponse = (flags = {}, app = {}) => {
+  const { app: appMetadata, err, ins, spa, sr, srs, st, sts, log, logapi } = module.exports.rumFlags(flags, app)
+  return { config: { err, ins, spa, sr, srs, st, sts, log, logapi }, app: appMetadata }
+}
+
 const enabled = true; const autoStart = true
 const enabledFeature = { enabled, autoStart }
 module.exports.defaultInitBlock = {

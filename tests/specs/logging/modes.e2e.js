@@ -1,13 +1,13 @@
-import { testLogsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../tools/testing-server/constants'
+import { testLogsRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
 
 describe('logging mode from RUM flags', () => {
   let logsCapture
   const mockRumResponse = async (log, logapi) => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log, logapi }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log, logapi }))
     })
   }
   const sessionOffSetting = { init: { privacy: { cookies_enabled: false } } }

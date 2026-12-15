@@ -11,7 +11,7 @@ import { AgentBase } from './agent-base'
 import { getEnabledFeatures } from './features/enabled-features'
 import { configure } from './configure/configure'
 import { getFeatureDependencyNames } from './features/featureDependencies'
-import { featurePriority, FEATURE_NAMES } from './features/features'
+import { featurePriority } from './features/features'
 // required features
 import { Instrument as PageViewEvent } from '../features/page_view_event/instrument'
 // common files
@@ -58,9 +58,7 @@ export class Agent extends AgentBase {
     setNREUMInitializedAgent(this.agentIdentifier, this) // append this agent onto the global NREUM.initializedAgents
 
     this.desiredFeatures = new Set(options.features || []) // expected to be a list of static Instrument/InstrumentBase classes, see "spa.js" for example
-    // For Now... ALL agents must make the rum call whether the page_view_event feature was enabled or not.
-    // NR1 creates an index on the rum call, and if not seen for a few days, will remove the browser app!
-    // Future work is being planned to evaluate removing this behavior from the backend, but for now we must ensure this call is made
+    /* page_view_event is part of every agent's desired features, but it is subject to the same `init.page_view_event.enabled` gate as any other feature in run() below. */
     this.desiredFeatures.add(PageViewEvent)
 
     configure(this, options, options.loaderType || 'agent') // add api, exposed, and other config properties
@@ -93,11 +91,10 @@ export class Agent extends AgentBase {
     try {
       const enabledFeatures = getEnabledFeatures(this.init)
       const featuresToStart = [...this.desiredFeatures]
-      const isRumV2Enabled = this.init.feature_flags.includes('rum_v2')
 
       featuresToStart.sort((a, b) => featurePriority[a.featureName] - featurePriority[b.featureName])
       featuresToStart.forEach(InstrumentCtor => {
-        if (!enabledFeatures[InstrumentCtor.featureName] && (isRumV2Enabled || InstrumentCtor.featureName !== FEATURE_NAMES.pageViewEvent)) return // PVE is required to run even if it's marked disabled unless rum_v2 is enabled
+        if (!enabledFeatures[InstrumentCtor.featureName]) return
 
         const dependencies = getFeatureDependencyNames(InstrumentCtor.featureName)
         const missingDependencies = dependencies.filter(featName => !(featName in this.features)) // any other feature(s) this depends on should've been initialized on prior iterations by priority order

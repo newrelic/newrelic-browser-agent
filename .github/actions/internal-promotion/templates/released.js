@@ -63,7 +63,7 @@
   // config
   window.NREUM={
     init: {
-      feature_flags: ['register', 'rum_v2'],
+      feature_flags: ['register'],
       logging: {
         enabled: !isLocalNerdpacks
       },

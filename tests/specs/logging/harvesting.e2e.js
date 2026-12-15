@@ -1,5 +1,5 @@
-import { testLogsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../tools/testing-server/constants'
+import { testLogsRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../src/features/logging/constants'
 
 describe('logging harvesting', () => {
@@ -18,8 +18,8 @@ describe('logging harvesting', () => {
 
   const mockRumResponse = async (logLevel) => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ log: logLevel, logapi: logLevel }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ log: logLevel, logapi: logLevel }))
     })
   }
 

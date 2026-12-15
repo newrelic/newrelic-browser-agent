@@ -40,6 +40,33 @@ export function hasUndefinedHostname (params) {
 }
 
 /**
+ * Splits a deny list filter string into its hostname and pathname parts. Any `http://` or `https://` scheme and any port are discarded.
+ * A filter with no path defaults the pathname to the `*` wildcard. Wildcards are left unconverted; see {@link convertToRegularExpression}.
+ * @param {string} url - deny list filter to parse (e.g. `https://example.com:8080/api/*`)
+ * @returns {{hostname: string, pathname: string}} the filter's hostname (without scheme or port) and pathname (`*` if none was given)
+ */
+export function parseDenyListEntry (url) {
+  if (url.indexOf('http://') === 0) {
+    url = url.substring(7)
+  } else if (url.indexOf('https://') === 0) {
+    url = url.substring(8)
+  }
+
+  const firstSlash = url.indexOf('/')
+  let host, pathname
+  if (firstSlash > 0) {
+    host = url.substring(0, firstSlash)
+    pathname = url.substring(firstSlash)
+  } else {
+    host = url
+    pathname = '*'
+  }
+
+  let [hostname] = host.split(':')
+  return { hostname, pathname }
+}
+
+/**
  * Initializes the {@link denyList|XHR deny list} by extracting hostname and pathname from an array of filter strings.
  * @param {string[]} denyListConfig - array of URL filters to identify XHR requests to be excluded from collection
  */
@@ -60,22 +87,7 @@ export function setDenyList (denyListConfig) {
       return
     }
 
-    if (url.indexOf('http://') === 0) {
-      url = url.substring(7)
-    } else if (url.indexOf('https://') === 0) {
-      url = url.substring(8)
-    }
-
-    const firstSlash = url.indexOf('/')
-    let host, pathname
-    if (firstSlash > 0) {
-      host = url.substring(0, firstSlash)
-      pathname = url.substring(firstSlash)
-    } else {
-      host = url
-      pathname = '*'
-    }
-    let [hostname] = host.split(':')
+    const { hostname, pathname } = parseDenyListEntry(url)
 
     denyList.push({
       hostname: convertToRegularExpression(hostname),

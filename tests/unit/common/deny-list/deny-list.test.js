@@ -150,3 +150,47 @@ test.each([
   expect(denyListModule.shouldCollectEvent({ hostname: 'oo.com', pathname: '/' })).toBeTruthy()
   expect(denyListModule.shouldCollectEvent({ hostname: 'bar.com', pathname: '/' })).toBeTruthy()
 })
+
+describe('parseDenyListEntry', () => {
+  test.each([
+    ['a bare hostname', 'example.com', { hostname: 'example.com', pathname: '*' }],
+    ['a hostname with a path', 'example.com/api/v1', { hostname: 'example.com', pathname: '/api/v1' }],
+    ['a hostname with only a root path', 'example.com/', { hostname: 'example.com', pathname: '/' }],
+    ['an http scheme', 'http://example.com/api', { hostname: 'example.com', pathname: '/api' }],
+    ['an https scheme', 'https://example.com/api', { hostname: 'example.com', pathname: '/api' }],
+    ['a port', 'example.com:8080/api', { hostname: 'example.com', pathname: '/api' }],
+    ['a port and no path', 'example.com:8080', { hostname: 'example.com', pathname: '*' }],
+    ['a scheme and port', 'https://example.com:8443/api', { hostname: 'example.com', pathname: '/api' }],
+    ['a nested path', 'example.com/a/b/c', { hostname: 'example.com', pathname: '/a/b/c' }],
+    ['an IP address', '127.0.0.1:3000/api', { hostname: '127.0.0.1', pathname: '/api' }]
+  ])('splits %s', (_, entry, expected) => {
+    expect(denyListModule.parseDenyListEntry(entry)).toEqual(expected)
+  })
+
+  test.each([
+    ['a hostname wildcard', '*.example.com/api', { hostname: '*.example.com', pathname: '/api' }],
+    ['a trailing hostname wildcard', 'example.*', { hostname: 'example.*', pathname: '*' }],
+    ['a path wildcard', 'example.com/api/*', { hostname: 'example.com', pathname: '/api/*' }],
+    ['a hostname wildcard with a port', '*.example.com:8080', { hostname: '*.example.com', pathname: '*' }],
+    ['a hostname wildcard with a path wildcard', '*/*', { hostname: '*', pathname: '/*' }]
+  ])('preserves wildcards in %s', (_, entry, expected) => {
+    expect(denyListModule.parseDenyListEntry(entry)).toEqual(expected)
+  })
+
+  test('only strips a scheme at the start of the entry', () => {
+    expect(denyListModule.parseDenyListEntry('example.com/redirect/http://other.com')).toEqual({
+      hostname: 'example.com',
+      pathname: '/redirect/http://other.com'
+    })
+  })
+
+  test('does not mutate or lowercase the hostname', () => {
+    expect(denyListModule.parseDenyListEntry('Example.COM/Api')).toEqual({ hostname: 'Example.COM', pathname: '/Api' })
+  })
+
+  test('does not throw on malformed entries', () => {
+    expect(() => denyListModule.parseDenyListEntry('!@$%^')).not.toThrow()
+    expect(() => denyListModule.parseDenyListEntry('127.*.0.1')).not.toThrow()
+    expect(() => denyListModule.parseDenyListEntry('')).not.toThrow()
+  })
+})

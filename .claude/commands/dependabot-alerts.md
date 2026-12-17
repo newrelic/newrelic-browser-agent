@@ -29,12 +29,18 @@ commits) and ends by printing the plan table.
 
 1. **Preconditions.**
    - `git branch --show-current` must not be `main` (skip for `--dry-run`).
-   - `git status --porcelain` must show no tracked changes.
+   - `git status --porcelain` must show no tracked changes (skip for
+     `--dry-run`, which writes nothing).
    - `gh auth status` must show `repo` scope.
-   - Run plain `npm ci` so `node_modules` matches the lockfile (skip for
-     `--dry-run` if `npm ls` reports no problems). `--ignore-scripts` breaks
-     git dependencies such as `@newrelic/nr-querypack`, which generate files at
-     install time, so the unit tests fail to load without the scripts.
+   - Real runs: run plain `npm ci` so `node_modules` matches the lockfile.
+     `--ignore-scripts` breaks git dependencies such as
+     `@newrelic/nr-querypack`, which generate files at install time, so the
+     unit tests fail to load without the scripts.
+   - `--dry-run`: install nothing. `npm ls` without `--package-lock-only`
+     reads `node_modules`, which can drift from the lockfile while still
+     satisfying every version range, so it reports no problems. Use
+     `--package-lock-only` for every `npm ls` here; `npm audit` already reads
+     the lockfile.
 
 2. **Check the Dependabot rules (manual).** GitHub has no REST or GraphQL API
    for Dependabot alert rules ("Manage Advanced Rules" / "Manage Dependabot
@@ -65,29 +71,33 @@ commits) and ends by printing the plan table.
 
    | Bucket | Test |
    | ------ | ---- |
-   | **Shipped** | root manifest **and** `npm ls --omit=dev <pkg>` finds the package (reachable from root `dependencies`). GitHub's `scope` field is unreliable here. |
+   | **Shipped** | root manifest **and** `npm ls --package-lock-only --omit=dev --all` finds the package (reachable from root `dependencies`). GitHub's `scope` field is unreliable here. |
    | **Not shipped** | everything else: root dev-only packages, `tools/**`, `.github/actions/package-lock.json` |
 
    **Non-breaking test.** For root-lockfile packages read
    `vulnerabilities.<pkg>.fixAvailable` from `npm audit --json`:
    - `true` → non-breaking.
-   - `false`, or an object with `isSemVerMajor: true` → not straightforward.
+   - an object with `isSemVerMajor: true` → **major bump**; its `name` and
+     `version` are the tool to upgrade.
+   - `false` → no fix available.
 
    A blanket `npm audit fix` rewrites hundreds of lockfile entries, so use
    targeted `npm update <pkg>` or `overrides` only. Packages under `tools/**`
-   have no root audit: use the alert's patched version and the resolver
-   agent's major-version check.
+   have no root audit: the bump is a major bump when the alert's patched
+   version has a higher major than the version in that app's `package.json`.
 
    **Action.**
 
-   | Bucket | Severity | Non-breaking fix? | Action |
-   | ------ | -------- | ----------------- | ------ |
-   | Not shipped | any | yes | **Fix** |
-   | Not shipped | any | no / no patch exists | **Dismiss** |
-   | Shipped | critical/high/medium | yes | **Fix** |
-   | Shipped | critical/high/medium | no / no patch exists | **Jira ticket** |
-   | Shipped | low | — | **Dismiss** |
-   | `.github/actions` lockfile (release path) | any | — | **Report only** |
+   | Bucket | Severity | Fix available | Action |
+   | ------ | -------- | ------------- | ------ |
+   | Not shipped | any | non-breaking bump | **Fix** |
+   | Not shipped | critical/high | major bump of our tooling | **Jira ticket** |
+   | Not shipped | medium/low | major bump of our tooling | **Dismiss** |
+   | Not shipped | any | none | **Dismiss** |
+   | Shipped | critical/high/medium | non-breaking bump | **Fix** |
+   | Shipped | critical/high/medium | major bump or none | **Jira ticket** |
+   | Shipped | low | any | **Dismiss** |
+   | `.github/actions` lockfile (release path) | any | any | **Report only** |
 
    Print one row per package (alert numbers, severity, manifest, bucket,
    action, reason), with a **critical-severity callout** above the table
@@ -111,14 +121,16 @@ commits) and ends by printing the plan table.
      5. `npm run test:unit` must pass; also run `npm run lint`.
      6. Commit (below). On any failure, `git checkout package-lock.json
         package.json` then `npm ci` to resync `node_modules`, and report why.
-   - **`tools/sandbox-apps/**` and `tools/test-builds/**`.** Delegate each app
-     to the `dependabot-findings-resolver` agent. Its scope is high/critical
-     only; handle medium/low the same way yourself. State the single app, "no
-     push, no PRs, no alert changes" in the prompt. The app builds against
-     `temp/newrelic-browser-agent-*.tgz`: run `npm run build:npm` first if its
-     version differs from the root `package.json` version.
-   - **Other `tools/**` manifests** (e.g. `tools/local-browsers/electron`) are
-     outside the agent's scope. Bump exact-pinned packages that ship as a set
+   - **`tools/sandbox-apps/**` and `tools/test-builds/**`.** Use the
+     `dependabot-findings-resolver` agent if and only if a `package.json` there
+     needs a version bump to fix an alert (**Fix** rows). Never invoke it for
+     dismissals, tickets, report-only rows, or any other manifest. Delegate one
+     app per run and state the app, "no push, no PRs, no alert changes" in the
+     prompt. The app builds against `temp/newrelic-browser-agent-*.tgz`: run
+     `npm run build:npm` first if its version differs from the root
+     `package.json` version.
+   - **Other `tools/**` manifests** (e.g. `tools/local-browsers/electron`):
+     apply the bump yourself, without the agent. Bump exact-pinned packages that ship as a set
      together (`electron` and `electron-chromedriver`), then verify with
      `npm --prefix tools/local-browsers/electron install --no-progress` and
      `npm --prefix tools/local-browsers/electron run package`, the same steps
@@ -148,15 +160,19 @@ commits) and ends by printing the plan table.
    exists but is not straightforward. The comment says why, e.g. "Test-only
    fixture, not shipped; no patched version of angular exists (EOL)".
 
-6. **File Jira tickets** (approved rows only; shipped medium and above with no
-   easy fix). Use the Atlassian MCP (site `new-relic.atlassian.net`).
+6. **File Jira tickets** (approved **Jira ticket** rows only). Use the
+   Atlassian MCP (site `new-relic.atlassian.net`).
+   - Group rows by the tool that must be upgraded (`fixAvailable.name` for a
+     major bump of our tooling, otherwise the package itself). Several
+     vulnerable packages that need the same upgrade, e.g. `tmp` and `ws` under
+     `@wdio/cli`, share one ticket.
    - Search first with JQL, e.g.
-     `labels = Dependabot AND statusCategory != Done AND text ~ "<package>"`.
+     `labels = Dependabot AND statusCategory != Done AND (text ~ "<tool>" OR text ~ "<package>")`.
      If a ticket exists, link its key and do not create another.
-   - Otherwise create one ticket per package in the NR project with the label
-     **`Dependabot`**: package, severity, alert numbers, why a bump is not
-     enough, advisory link. Load the `nr:jira-adf-format` skill first; Jira
-     writes use ADF.
+   - Otherwise create one ticket per group in the NR project with the label
+     **`Dependabot`**: severity, alert numbers, the vulnerable package(s), the
+     tool and major version to upgrade (or why no bump is available), advisory
+     links. Load the `nr:jira-adf-format` skill first; Jira writes use ADF.
 
 7. **Report** in a table: fixed (commit SHAs), stale, still flagged, reverted
    (with reason), dismissed (with reason), ticketed (Jira keys, new vs.

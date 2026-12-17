@@ -227,6 +227,15 @@ describe('RRWeb Configuration', () => {
       ])
     })
 
+    /* A "show password" control flips type to "text". The input must stay masked even with an unmask decoration. */
+    it('maskTextFn: should NOT unmask a password input that was toggled to type="text"', async () => {
+      await visit('rrweb-instrumented.html', { session_replay: { mask_text_selector: 'input' } })
+
+      await checkSessionReplayInputMasking(sessionReplaysCapture, [
+        { tagName: 'input', id: 'unmask-pass-toggled', shouldMask: true, toggleToText: true }
+      ])
+    })
+
     it('maskTextFn: should unmask even with mask all selector ("*")', async () => {
       await visit('rrweb-instrumented.html', { session_replay: { mask_text_selector: '*' } })
 
@@ -430,6 +439,14 @@ describe('RRWeb Configuration', () => {
 
     // Wait for the snapshot harvest before updating inputs
     await getInitialHarvest()
+
+    // Simulate a "show password" toggle, giving rrweb a tick to observe the type change and tag the element
+    if (elements.some(el => el.toggleToText)) {
+      await browser.execute((elements) => {
+        elements.filter(el => el.toggleToText).forEach(el => { document.querySelector(el.querySelector).type = 'text' })
+      }, elements)
+      await browser.pause(500)
+    }
 
     // Simulate typing
     await Promise.all(

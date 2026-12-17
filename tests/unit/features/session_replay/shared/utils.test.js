@@ -71,6 +71,18 @@ describe('customMasker', () => {
     expect(sessionReplaySharedUtils.customMasker(text, element)).toEqual('*******')
   })
 
+  test('should return input text as masked when a password field was toggled to text (rrweb marker present)', async () => {
+    const element = { type: 'text', getAttribute: (name) => name === 'data-rr-is-password' ? 'true' : null }
+
+    expect(sessionReplaySharedUtils.customMasker('foobar', element)).toEqual('******')
+  })
+
+  test('should return input text as masked when a toggled password field is also decorated with unmask option', async () => {
+    const element = { type: 'text', dataset: { nrUnmask: '' }, classList: { contains: () => true }, getAttribute: () => 'true' }
+
+    expect(sessionReplaySharedUtils.customMasker('foobar', element)).toEqual('******')
+  })
+
   test('should return input text as-is when the element is a non-password field decorated with unmask option', async () => {
     const text = 'foobar'
     const element = { type: 'string', dataset: { nrUnmask: true } }

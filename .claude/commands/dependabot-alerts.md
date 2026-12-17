@@ -113,13 +113,17 @@ commits) and ends by printing the plan table.
      1. `npm update <pkg> --ignore-scripts`.
      2. Lockfile unchanged → the alert is stale (already at or above the
         patched version). Report it; do not dismiss it.
-     3. Re-run `npm audit --json`: the package is *cleared* or *still
+     3. `--ignore-scripts` skipped the install scripts of the new versions.
+        Compare `package-lock.json` with `HEAD`: for every changed or added
+        entry with `"hasInstallScript": true`, run `npm rebuild <entry>`
+        before verifying, and say so in the report.
+     4. Re-run `npm audit --json`: the package is *cleared* or *still
         flagged* (another copy at a lower major remains).
-     4. Rebuild with `npm run cdn:build:prod` and compare hashes. Changed
+     5. Rebuild with `npm run cdn:build:prod` and compare hashes. Changed
         bytes mean stop: revert and report (a minifier such as `terser` can
         legitimately change output).
-     5. `npm run test:unit` must pass; also run `npm run lint`.
-     6. Commit (below). On any failure, `git checkout package-lock.json
+     6. `npm run test:unit` must pass; also run `npm run lint`.
+     7. Commit (below). On any failure, `git checkout package-lock.json
         package.json` then `npm ci` to resync `node_modules`, and report why.
    - **`tools/sandbox-apps/**` and `tools/test-builds/**`.** Use the
      `dependabot-findings-resolver` agent if and only if a `package.json` there
@@ -148,6 +152,17 @@ commits) and ends by printing the plan table.
 
    **PR type.** Identical shipped bytes mean the PR is `chore` despite the
    `security:` commit prefix; changed bytes mean `security`.
+
+   **Review checklist.** When offering a PR for lockfile fixes, put these
+   facts in its Overview, taken by comparing `package-lock.json` on the
+   branch with `origin/main`, so a reviewer can verify the diff without
+   re-deriving it:
+   - Entries changed, added and removed (name any added or removed entry).
+   - Every changed entry's `resolved` host (anything other than
+     `registry.npmjs.org` is called out).
+   - Changed or added entries with `hasInstallScript`, and whether each was
+     rebuilt.
+   - The build-hash comparison result.
 
 5. **Dismiss** (approved rows only).
    ```

@@ -99,9 +99,29 @@ function register (agentRef, target) {
     target.timingMethod = undefined
   }
 
-  /* Script tracking is lazy and only turned on by a registration that can actually work. A call that is going to be
-     blocked (register disabled, or an invalid id/name -- see the `block()` checks below) must not start observing the page. */
-  const canRegister = !!agentRef.init.api.register.enabled && hasValidValue(target.id) && hasValidValue(target.name)
+  /** @type {Function} a function that is set and reports when APIs are triggered -- warns the customer of the invalid state  */
+  let invalidApiResponse = () => {}
+
+  /**
+   * Block the API, and supply a warning function to display a message to end users
+   * @param {Function} warning
+   */
+  const block = (warning) => {
+    target.blocked = true
+    invalidApiResponse = warning
+  }
+
+  function hasValidValue (val) {
+    return (typeof val === 'string' && !!val.trim() && val.trim().length < 501)
+  }
+
+  /** primary cases that can block the register API from working at init time */
+  if (!agentRef.init.api.register.enabled) block(warnings.disabled)
+  if (!hasValidValue(target.id) || !hasValidValue(target.name)) block(() => warnings.invalidTarget(target))
+
+  /* Script tracking is lazy and only turned on by a registration that can actually work. It is derived from the `block()`
+     checks above, so a call that is going to be blocked must not start observing the page and the two can never drift apart. */
+  const canRegister = !target.blocked
 
   // The script timings for this entity, which will be used to populate part of the MicroFrontEndTiming custom event.
   const timings = canRegister ? findScriptTimings(target) : createTimings()
@@ -141,27 +161,9 @@ function register (agentRef, target) {
     }
   })
 
-  /** @type {Function} a function that is set and reports when APIs are triggered -- warns the customer of the invalid state  */
-  let invalidApiResponse = () => {}
   /** @type {Array} the array of registered target APIs */
   const registeredEntities = agentRef.runtime.registeredEntities
 
-  /**
-   * Block the API, and supply a warning function to display a message to end users
-   * @param {Function} warning
-   */
-  const block = (warning) => {
-    target.blocked = true
-    invalidApiResponse = warning
-  }
-
-  function hasValidValue (val) {
-    return (typeof val === 'string' && !!val.trim() && val.trim().length < 501)
-  }
-
-  /** primary cases that can block the register API from working at init time */
-  if (!agentRef.init.api.register.enabled) block(warnings.disabled)
-  if (!hasValidValue(target.id) || !hasValidValue(target.name)) block(() => warnings.invalidTarget(target))
   /** warn if we see obviously unstable things with MFE targets */
   registeredEntities.forEach((entity) => {
     try {

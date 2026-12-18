@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.326.0](https://github.com/newrelic/newrelic-browser-agent/compare/v1.325.1...v1.326.0) (2026-12-17)
+
+
+### Features
+
+* Add ability to report long inflight AjaxRequests ([#1935](https://github.com/newrelic/newrelic-browser-agent/issues/1935)) ([51634f0](https://github.com/newrelic/newrelic-browser-agent/commit/51634f0f87a1f9fd7c58eb660b03edf14a242287))
+
+
+### Enhancements
+
+* PageView feature fully switches over to v2 ([#1963](https://github.com/newrelic/newrelic-browser-agent/issues/1963)) ([4de1470](https://github.com/newrelic/newrelic-browser-agent/commit/4de1470b60b965ef94e27871307ce080775ffebb))
+
+
+### Bug Fixes
+
+* **ajax:** exclude agent beacon traffic on proxy subpaths ([#1922](https://github.com/newrelic/newrelic-browser-agent/issues/1922)) ([b762fd2](https://github.com/newrelic/newrelic-browser-agent/commit/b762fd2f9c0d0a3b8eda1999cdd80077e9fc5ff4))
+* **soft-nav:** Guard against missing document.body in interactions ([#1951](https://github.com/newrelic/newrelic-browser-agent/issues/1951)) ([e79a2e2](https://github.com/newrelic/newrelic-browser-agent/commit/e79a2e2ef42a6d784f8f58f737301ceca0a79848))
+* start script tracking only when the register API is enabled ([#1938](https://github.com/newrelic/newrelic-browser-agent/issues/1938)) ([21761a5](https://github.com/newrelic/newrelic-browser-agent/commit/21761a5a01c6ca5bd2478f72529030c159dd2675))
+
 ## [1.325.1](https://github.com/newrelic/newrelic-browser-agent/compare/v1.325.0...v1.325.1) (2026-12-08)
 
 

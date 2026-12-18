@@ -33,27 +33,11 @@ describe('Connector', () => {
     global.TextEncoder = undefined
   })
 
-  test('does nothing when rum_v2 flag is disabled', () => {
-    const agent = {
-      init: { feature_flags: [] },
-      info: { licenseKey: 'license-key', applicationID: 'app-id' },
-      runtime: { appMetadata: {}, session: undefined },
-      ee: { abort: jest.fn(), buffer: jest.fn(), emit: jest.fn() }
-    }
-
-    new Connector(agent)
-
-    expect(send).not.toHaveBeenCalled()
-    expect(agent.runtime.timeKeeper).toBeUndefined()
-    expect(activateFeatures).not.toHaveBeenCalled()
-    expect(agent.ee.abort).not.toHaveBeenCalled()
-  })
-
   test('sends connect payload to connect endpoint', () => {
     send.mockReturnValue(true)
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: { appMetadata: {}, session: undefined },
       ee: { abort: jest.fn(), buffer: jest.fn(), emit: jest.fn() }
@@ -81,7 +65,7 @@ describe('Connector', () => {
     }
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -110,7 +94,7 @@ describe('Connector', () => {
       write: jest.fn()
     }
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -142,7 +126,7 @@ describe('Connector', () => {
     send.mockReturnValue(true)
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -175,7 +159,7 @@ describe('Connector', () => {
     send.mockReturnValue(true)
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -221,7 +205,7 @@ describe('Connector', () => {
     global.newrelic = { ee: { backlog: { x: 'abc', y: null, z: 'def' } } }
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -262,7 +246,7 @@ describe('Connector', () => {
     send.mockReturnValue(true)
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -286,7 +270,7 @@ describe('Connector', () => {
     send.mockReturnValue(true)
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -323,7 +307,7 @@ describe('Connector', () => {
     const handleSpy = jest.spyOn(handleModule, 'handle')
 
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -372,7 +356,7 @@ describe('Connector', () => {
       write: jest.fn()
     }
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},
@@ -421,7 +405,7 @@ describe('Connector', () => {
       write: jest.fn()
     }
     const agent = {
-      init: { feature_flags: ['rum_v2'] },
+      init: { feature_flags: [] },
       info: { licenseKey: 'license-key', applicationID: 'app-id' },
       runtime: {
         appMetadata: {},

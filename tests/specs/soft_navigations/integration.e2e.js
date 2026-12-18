@@ -1,7 +1,7 @@
 import { JSONPath } from 'jsonpath-plus'
-import { testAjaxEventsRequest, testErrorsRequest, testInteractionEventsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests.js'
+import { testAjaxEventsRequest, testErrorsRequest, testInteractionEventsRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests.js'
 import { notSafari, onlyChromium } from '../../../tools/browser-matcher/common-matchers.mjs'
-import { rumFlags } from '../../../tools/testing-server/constants.js'
+import { connectResponse } from '../../../tools/testing-server/constants.js'
 
 // test: does not disrupt old spa when not enabled -- this is tested via old spa tests passing by default!
 describe('Soft navigations', () => {
@@ -19,8 +19,8 @@ describe('Soft navigations', () => {
   // as a "standalone" test to prevent RUM caching from overriding the RUM response
   it('does not harvest when spa is blocked by rum response', async () => {
     await browser.testHandle.scheduleReply('bamServer', {
-      test: testRumRequest,
-      body: JSON.stringify(rumFlags({ spa: 0 }))
+      test: testConnectRequest,
+      body: JSON.stringify(connectResponse({ spa: 0 }))
     })
 
     const [interactionHarvests] = await Promise.all([

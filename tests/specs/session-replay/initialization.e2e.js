@@ -1,13 +1,13 @@
-import { rumFlags } from '../../../tools/testing-server/constants'
-import { testBlobReplayRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../tools/testing-server/constants'
+import { testBlobReplayRequest, testConnectRequest } from '../../../tools/testing-server/utils/expect-tests'
 import { srConfig, getSR } from '../util/helpers'
 
 async function disqualifySR () {
   await browser.testHandle.clearScheduledReplies('bamServer')
   await browser.testHandle.scheduleReply('bamServer', {
-    test: testRumRequest,
+    test: testConnectRequest,
     permanent: true,
-    body: JSON.stringify(rumFlags({ sr: 0, srs: 0 }))
+    body: JSON.stringify(connectResponse({ sr: 0, srs: 0 }))
   })
 }
 
@@ -22,14 +22,14 @@ describe('Session Replay Initialization', () => {
 
   it('should not start recording if rum response sr flag is 0', async () => {
     await disqualifySR()
-    const rumCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testRumRequest })
-    const [rumHarvests] = await Promise.all([
-      rumCapture.waitForResult({ totalCount: 1 }),
+    const connectCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testConnectRequest })
+    const [connectHarvests] = await Promise.all([
+      connectCapture.waitForResult({ totalCount: 1 }),
       browser.url(await browser.testHandle.assetURL('instrumented.html', srConfig()))
         .then(() => browser.waitForFeatureAggregate('session_replay'))
     ])
 
-    expect(JSON.parse(rumHarvests[0].reply.body).sr).toEqual(0)
+    expect(JSON.parse(connectHarvests[0].reply.body).config.sr).toEqual(0)
     await expect(getSR()).resolves.toEqual(expect.objectContaining({
       initialized: false,
       recording: false

@@ -1,7 +1,5 @@
 import { testConnectRequest, testMetricsRequest, testRumRequest } from '../../../tools/testing-server/utils/expect-tests'
 
-const rumV2Config = { init: { feature_flags: ['rum_v2'] } }
-
 // A custom connect matcher that excludes CORS preflight (OPTIONS) requests. The retry tests below add a
 // non-simple header, which triggers a preflight to the same /browser/connect/2/:testId path -- with the
 // path-only testConnectRequest matcher, that preflight would either be miscounted as an extra connect attempt in
@@ -15,22 +13,22 @@ function testConnectPostRequest (request) {
   return url.pathname === `/browser/connect/2/${this.testId}` && request.method === 'POST'
 }
 
-describe('Connector (rum_v2 browser connect)', () => {
+describe('Connector (browser connect)', () => {
   afterEach(async () => {
     await browser.testHandle.clearScheduledReplies('bamServer')
     await browser.destroyAgentSession()
   })
 
-  it('sends a connect request, activates features from its response, and feeds its igp token to the v2 page view harvest', async () => {
+  it('sends a connect request, activates features from its response, and feeds its igp token to the page view harvest', async () => {
     const [connectCapture, rumCapture, metricsCapture] = await browser.testHandle.createNetworkCaptures('bamServer', [
       { test: testConnectRequest },
-      { test: testRumRequest }, // under rum_v2, page_view_event's aggregate_v2 still delivers over /rum/2/ -- but via the normal harvester cycle (harvestEndpointVersion 2), not a special immediate RUM call like v1
+      { test: testRumRequest }, // page_view_event's aggregate delivers over /rum/2/ via the normal harvester cycle (harvestEndpointVersion 2)
       { test: testMetricsRequest }
     ])
 
     const [[connectHarvest]] = await Promise.all([
       connectCapture.waitForResult({ totalCount: 1 }),
-      browser.url(await browser.testHandle.assetURL('instrumented.html', rumV2Config))
+      browser.url(await browser.testHandle.assetURL('instrumented.html'))
         .then(() => browser.waitForAgentLoad())
     ])
 
@@ -65,7 +63,7 @@ describe('Connector (rum_v2 browser connect)', () => {
     ])
     expect(metricsHarvests[0].request.body.sm.length).toBeGreaterThan(0)
 
-    // page_view_event's v2 aggregate reads the igp token straight off Connector's applied appMetadata -- proving
+    // page_view_event's aggregate reads the igp token straight off Connector's applied appMetadata -- proving
     // the two features are actually wired together through the bootstrap, not just independently functional.
     expect(rumHarvests[0].request.query.igp).toEqual(connectReplyBody.app.igp)
   })
@@ -73,7 +71,7 @@ describe('Connector (rum_v2 browser connect)', () => {
   it('reuses the cached connect response on a later navigation within the same session instead of connecting again', async () => {
     const connectCapture = await browser.testHandle.createNetworkCaptures('bamServer', { test: testConnectRequest })
 
-    await browser.url(await browser.testHandle.assetURL('instrumented.html', rumV2Config))
+    await browser.url(await browser.testHandle.assetURL('instrumented.html'))
       .then(() => browser.waitForAgentLoad())
 
     const [firstConnectHarvest] = await connectCapture.waitForResult({ totalCount: 1 })
@@ -111,7 +109,7 @@ describe('Connector (rum_v2 browser connect)', () => {
     await browser.testHandle.scheduleReply('bamServer', { test: testConnectPostRequest, statusCode: 500, body: '', permanent: false })
     await browser.testHandle.scheduleReply('bamServer', { test: testConnectPostRequest, statusCode: 502, body: '', permanent: false })
 
-    await browser.url(await browser.testHandle.assetURL('instrumented.html', rumV2Config))
+    await browser.url(await browser.testHandle.assetURL('instrumented.html'))
 
     // Two backoff rounds (up to ~3s then ~6s, see CONNECT_RETRY_BASE_MS in connector.js) can push this well past
     // waitForAgentLoad's fixed 30s cap, so wait directly on the connect capture with a more generous budget instead.
@@ -150,7 +148,7 @@ describe('Connector (rum_v2 browser connect)', () => {
       permanent: true // every attempt fails; there's no 4th attempt to consume this after the 3rd anyway
     })
 
-    await browser.url(await browser.testHandle.assetURL('instrumented.html', rumV2Config))
+    await browser.url(await browser.testHandle.assetURL('instrumented.html'))
       .then(() => browser.waitUntil(
         () => browser.execute(function () {
           return Object.values(newrelic.initializedAgents)[0]?.ee.aborted
@@ -189,7 +187,7 @@ describe('Connector (rum_v2 browser connect)', () => {
       permanent: true
     })
 
-    await browser.url(await browser.testHandle.assetURL('instrumented.html', rumV2Config))
+    await browser.url(await browser.testHandle.assetURL('instrumented.html'))
       .then(() => browser.waitUntil(
         () => browser.execute(function () {
           return Object.values(newrelic.initializedAgents)[0]?.ee.aborted

@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "dependencies": {
-    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.324.1.tgz",
+    "@newrelic/browser-agent": "file:../../../../temp/newrelic-browser-agent-1.325.1.tgz",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -14,12 +14,12 @@
     "build": "tsc && vite build"
   },
   "devDependencies": {
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react-swc": "4.3.3",
     "typescript": "7.0.2",
-    "vite": "8.3.5"
+    "vite": "8.4.2"
   },
   "keywords": [],
   "description": ""

@@ -3,8 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { testMFEErrorsRequest, testErrorsRequest, testMFEInsRequest, testMFEAjaxEventsRequest, testLogsRequest, testRumRequest } from '../../../../tools/testing-server/utils/expect-tests'
-import { rumFlags } from '../../../../tools/testing-server/constants'
+import { testMFEErrorsRequest, testErrorsRequest, testMFEInsRequest, testMFEAjaxEventsRequest, testLogsRequest, testConnectRequest } from '../../../../tools/testing-server/utils/expect-tests'
+import { connectResponse } from '../../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../../src/features/logging/constants'
 
 function getAttr (event, key) {
@@ -24,8 +24,8 @@ function loadScript (src) {
 // always captured.
 async function mockInfoLoggingRumResponse () {
   await browser.testHandle.scheduleReply('bamServer', {
-    test: testRumRequest,
-    body: JSON.stringify(rumFlags({ log: LOGGING_MODE.INFO, logapi: LOGGING_MODE.INFO }))
+    test: testConnectRequest,
+    body: JSON.stringify(connectResponse({ log: LOGGING_MODE.INFO, logapi: LOGGING_MODE.INFO }))
   })
 }
 

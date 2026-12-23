@@ -68,7 +68,11 @@
         enabled: !isLocalNerdpacks
       },
       distributed_tracing: {
-        enabled: true
+        enabled: true,
+        exclude_newrelic_header: true,
+        cors_use_newrelic_header: false,
+        cors_use_tracecontext_headers: true,
+        allowed_origins: ['https://newrelic.com', 'https://*.newrelic.com']
       },
       ajax: {
         deny_list: [

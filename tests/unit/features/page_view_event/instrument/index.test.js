@@ -26,58 +26,68 @@ jest.mock('../../../../../src/features/utils/instrument-base', () => ({
   }
 }))
 
-const { dispatchGlobalEvent } = require('../../../../../src/common/dispatch/global-event')
-const { onDOMContentLoaded, onWindowLoad, onPopstateChange } = require('../../../../../src/common/window/load')
-const { Instrument } = require('../../../../../src/features/page_view_event/instrument')
-
-/** Maps each window lifecycle hook to the inspection event name it should emit. */
-const HOOKS = [
-  ['DOMContentLoaded', onDOMContentLoaded],
-  ['load', onWindowLoad],
-  ['navigate', onPopstateChange]
-]
-
-/** Returns the callback the Instrument registered with the given load.js hook. */
-function getRegisteredCallback (hook) {
-  return hook.mock.calls[0][0]
-}
-
 describe('page_view_event Instrument inspection events', () => {
-  beforeEach(() => {
-    jest.clearAllMocks()
+  let dispatchGlobalEvent, onDOMContentLoaded, onWindowLoad, onPopstateChange, Instrument, hooksLookup
+
+  beforeEach(async () => {
+    ;({ dispatchGlobalEvent } = await import('../../../../../src/common/dispatch/global-event'))
+    ;({ onDOMContentLoaded, onWindowLoad, onPopstateChange } = await import('../../../../../src/common/window/load'))
+    ;({ Instrument } = await import('../../../../../src/features/page_view_event/instrument'))
+
+    hooksLookup = { onDOMContentLoaded, onWindowLoad, onPopstateChange }
     new Instrument({ init: { feature_flags: [] } }) // eslint-disable-line no-new
   })
 
-  test.each(HOOKS)('%s dispatches target details when the event has a target', (name, hook) => {
-    const target = { readyState: 'complete', location: 'https://example.com/' }
+  afterEach(() => {
+    jest.resetModules()
+  })
 
-    getRegisteredCallback(hook)({ timeStamp: 123, target })
+  /** Returns the callback the Instrument registered with the given load.js hook. */
+  function getRegisteredCallback (hook) {
+    return hook.mock.calls[0][0]
+  }
+
+  const HOOKS = [
+    ['DOMContentLoaded', 'onDOMContentLoaded'],
+    ['load', 'onWindowLoad'],
+    ['navigate', 'onPopstateChange']
+  ]
+
+  const EVENTS = {
+    onDOMContentLoaded: { target: { readyState: 'interactive', location: new URL('https://example.com/') }, loaded: false },
+    onWindowLoad: { target: { readyState: 'complete', location: new URL('https://example.com/') }, loaded: true },
+    onPopstateChange: { target: { location: new URL('https://example.com/') }, loaded: false }
+  }
+
+  test.each(HOOKS)('%s dispatches target details when the event has a realistic target', (name, hookName) => {
+    const { target, loaded } = EVENTS[hookName]
+
+    getRegisteredCallback(hooksLookup[hookName])({ timeStamp: 123, target })
 
     expect(dispatchGlobalEvent).toHaveBeenCalledTimes(1)
     expect(dispatchGlobalEvent).toHaveBeenCalledWith({
       timeStamp: 123,
-      loaded: true,
+      loaded,
       type: 'window',
       name,
       data: 'https://example.com/'
     })
   })
 
-  test.each(HOOKS)('%s does not throw and reports not loaded when event.target is null', (name, hook) => {
-    const cb = getRegisteredCallback(hook)
-
-    expect(() => cb({ timeStamp: 123, target: null })).not.toThrow()
+  test.each(HOOKS)('%s does not throw and reports not loaded when event.target is null', (name, hookName) => {
+    expect(() => getRegisteredCallback(hooksLookup[hookName])({ timeStamp: 123, target: null })).not.toThrow()
 
     expect(dispatchGlobalEvent).toHaveBeenCalledWith({
       timeStamp: 123,
       loaded: false,
       type: 'window',
-      name
+      name,
+      data: 'undefined'
     })
   })
 
-  test.each(HOOKS)('%s ignores a missing event (callback invoked without args)', (name, hook) => {
-    getRegisteredCallback(hook)()
+  test.each(HOOKS)('%s ignores a missing event (callback invoked without args)', (name, hookName) => {
+    getRegisteredCallback(hooksLookup[hookName])()
 
     expect(dispatchGlobalEvent).not.toHaveBeenCalled()
   })

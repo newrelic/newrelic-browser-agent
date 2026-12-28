@@ -31,7 +31,7 @@ export class Instrument extends InstrumentBase {
         loaded: evt.target?.readyState === 'complete',
         type: 'window',
         name,
-        ...(evt.target?.location && { data: evt.target.location + '' })
+        data: evt.target?.location + ''
       })
     }
 

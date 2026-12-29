@@ -45,8 +45,8 @@ export class AjaxNode extends BelNode {
     } else this.callbackEnd = this.end // if no long task was observed, callbackEnd is the same as end
   }
 
-  serialize (parentStartTimestamp, agentRef, ajaxObfuscator) {
-    const { addString, addStringRaw, addStringWithTruncation } = createStringAdders(getAddStringContext, ajaxObfuscator)
+  serialize (parentStartTimestamp, agentRef, ajaxObfuscator, stringContext = getAddStringContext()) {
+    const { addString, addStringRaw, addStringWithTruncation } = createStringAdders(() => stringContext, ajaxObfuscator)
 
     const nodeList = []
 

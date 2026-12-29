@@ -4,6 +4,7 @@
  */
 import { handle } from '../../../common/event-emitter/handle'
 import { registerHandler } from '../../../common/event-emitter/register-handler'
+import { getAddStringContext } from '../../../common/serialize/bel-serializer'
 import { webdriverDetected } from '../../../common/util/webdriver-detection'
 import { warn } from '../../../common/util/console'
 import { loadTime } from '../../../common/vitals/load-time'
@@ -88,12 +89,14 @@ export class Aggregate extends AggregateBase {
   }
 
   serializer (eventBuffer) {
+    // QueryPack resolves string references in wire order across all interactions and their Ajax children.
+    const stringContext = getAddStringContext()
     // The payload depacker takes the first ixn of a payload (if there are multiple ixns) and positively offset the subsequent ixns timestamps by that amount.
     // In order to accurately portray the real start & end times of the 2nd & onward ixns, we hence need to negatively offset their start timestamps with that of the 1st ixn.
     let firstIxnStartTime
     const serializedIxnList = []
     for (const interaction of eventBuffer) {
-      serializedIxnList.push(interaction.serialize(firstIxnStartTime, this.agentRef, this.interactionObfuscator, this.ajaxObfuscator))
+      serializedIxnList.push(interaction.serialize(firstIxnStartTime, this.agentRef, this.interactionObfuscator, this.ajaxObfuscator, stringContext))
       if (firstIxnStartTime === undefined) firstIxnStartTime = Math.floor(interaction.start) // careful not to match or overwrite on 0 value!
     }
     return `bel.7;${serializedIxnList.join(';')}`

@@ -2,14 +2,15 @@
  * Copyright 2020-2026 New Relic, Inc. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { addCustomAttributes, getAddStringContext, nullable, numeric } from '../../../common/serialize/bel-serializer'
+import { getAddStringContext, numeric } from '../../../common/serialize/bel-serializer'
 import { createStringAdders } from '../../../common/payloads/payloads'
 import { handle } from '../../../common/event-emitter/handle'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { SUPPORTABILITY_METRIC_CHANNEL } from '../../metrics/constants'
-import { AJAX_ID, AJAX_STATUS_REASON } from '../../ajax/constants'
+import { AJAX_ID } from '../../ajax/constants'
 import { NODE_TYPE } from '../constants'
 import { BelNode } from './bel-node'
+import { buildAjaxBelParts } from '../../ajax/aggregate/serialize-bel'
 
 export class AjaxNode extends BelNode {
   constructor (ajaxEvent, ajaxContext) {
@@ -58,49 +59,19 @@ export class AjaxNode extends BelNode {
 
     const nodeList = []
 
-    // IMPORTANT: The order in which addString is called matters and correlates to the order in which string shows up in the harvest payload. Do not re-order the following code.
-    const fields = [
-      numeric(this.belType),
-      0, // this will be overwritten below with number of attached nodes
-      numeric(this.start - parentStartTimestamp), // start relative to parent start (if part of first node in payload) or first parent start
-      numeric(this.end - this.start), // end is relative to start
-      numeric(this.callbackEnd - this.end), // callbackEnd is relative to end
-      numeric(this.callbackDuration), // not relative
-      addStringRaw(this.method),
-      numeric(this.status),
-      addString(this.domain),
-      addString(this.path),
-      numeric(this.txSize),
-      numeric(this.rxSize),
-      this.requestedWith,
-      addStringRaw(this.nodeId),
-      nullable(this.spanId, addStringRaw, true) + nullable(this.traceId, addStringRaw, true) + nullable(this.spanTimestamp, numeric)
-    ]
-    // Regular attributes: obfuscate only
-    const regularAttrs = addCustomAttributes({
-      ...(this.targetAttributes || {}),
-      ...(this.gql || {})
-    }, { addKey: addStringRaw, addVal: addString })
+    const { fields, attributes, payloadBytes } = buildAjaxBelParts({ addString, addStringRaw, addStringWithTruncation }, this, {
+      start: this.start - parentStartTimestamp, // start relative to parent start (if part of first node in payload) or first parent start
+      duration: this.end - this.start, // end is relative to start
+      callbackEnd: this.callbackEnd - this.end, // callbackEnd is relative to end
+      callbackDuration: this.callbackDuration, // not relative
+      txSize: this.txSize,
+      rxSize: this.rxSize,
+      requestedWith: this.requestedWith,
+      nodeId: this.nodeId
+    })
+    if (payloadBytes) handle(SUPPORTABILITY_METRIC_CHANNEL, ['Ajax/Events/Payload/Bytes-Added', payloadBytes], undefined, FEATURE_NAMES.metrics, agentRef.ee)
 
-    regularAttrs.push(...addCustomAttributes({
-      [AJAX_ID]: this[AJAX_ID],
-      ...(this.statusReason ? { [AJAX_STATUS_REASON]: this.statusReason } : {})
-    }, { addKey: addStringRaw, addVal: addStringRaw }))
-
-    // Payload attributes: obfuscate then truncate
-    const payloadAttrs = addCustomAttributes({
-      ...(this.requestBody ? { requestBody: this.requestBody } : {}),
-      ...(this.requestHeaders ? { requestHeaders: this.requestHeaders } : {}),
-      ...(this.requestQuery ? { requestQuery: this.requestQuery } : {}),
-      ...(this.responseBody ? { responseBody: this.responseBody } : {}),
-      ...(this.responseHeaders ? { responseHeaders: this.responseHeaders } : {})
-    }, { addKey: addStringRaw, addVal: addStringWithTruncation })
-
-    // .length is UTF-16 code units, not true UTF-8 byte size, so this undercounts multi-byte characters -- but it reuses the
-    // already-serialized payloadAttrs strings instead of re-stringifying/byte-counting, which is worth the imprecision here.
-    if (payloadAttrs.length) handle(SUPPORTABILITY_METRIC_CHANNEL, ['Ajax/Events/Payload/Bytes-Added', payloadAttrs.join(';').length], undefined, FEATURE_NAMES.metrics, agentRef.ee)
-
-    let allAttachedNodes = [...regularAttrs, ...payloadAttrs]
+    const allAttachedNodes = [...attributes]
     this.children.forEach(node => allAttachedNodes.push(node.serialize())) // no children is expected under ajax nodes at this time
 
     fields[1] = numeric(allAttachedNodes.length)

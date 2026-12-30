@@ -14,13 +14,15 @@ You may also want to use the SauceLabs specific [Appium inspector app](https://g
 
 - Clone the ios agent repository
 - Switch to the branch needed if necessary
-- Run `git submodule update --checkout --recursive` to pull latest submodules
+- Run `git submodule update --checkout --recursive` to pull latest submodules.  Run with `--init` instead of `--checkout` if using a fresh setup.
 - Open a terminal and CD into the project directory
 - Run `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` to ensure your local xcode tools are setup correctly
-- Run `xcodebuild ARCHS=x86_64 clean build -workspace Agent.xcworkspace -scheme NRTestApp -derivedDataPath './nrba-build' -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 13 Pro Max,OS=15.5' -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO` to build the NRTestApp
-  - You may need to install the 15.5 iOS sdk
+- Run `xcodebuild ARCHS=arm64 clean build -workspace Agent.xcworkspace -scheme NRTestApp -derivedDataPath './nrba-build' -sdk iphonesimulator -destination 'platform=iOS Simulator,name=iPhone 13 Pro Max,OS=27.3' -configuration Release CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO` to build the NRTestApp
+  - You may need to install the specific version of the iOS sdk
+  - The app's `Info.plist` must include an App Transport Security exception (`NSExceptionDomains`) for `nr-local.net` with `NSIncludesSubdomains` and `NSExceptionAllowsInsecureHTTPLoads` enabled. This allows the webview to load the local test server pages over plain HTTP.
 - CD into `nrba-build/Build/Products/Release-iphonesimulator`
 - Run `zip -r NRTestApp.zip NRTestApp.app`
+- Copy the new `NRTestApp.zip` into `tests/webview-specs/assets` in this repo, replacing the existing one
 - You can now open this directory in Finder and drag/drop the zip into the Real Time -> Virtual Mobile screen of LambdaTest
 
 ## Building Android App
@@ -48,4 +50,4 @@ The webview apps we upload to lambdatest are automatically deleted by LT after 6
 1. Click the upload button
 1. Select the app you want to upload, they exist in the repo at tests/webview-specs/assets
 1. Click the gear icon for the uploaded app and change the visibility to “Team”
-1. Copy the new App Id and update tools/wdio/config/lambdatest.conf.mjs
+1. Copy the new App Id and update the matching ID in tools/lambda-test/webview-asset-ids.mjs

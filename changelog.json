@@ -5,6 +5,73 @@
       "changes": [
         {
           "type": "fix",
+          "sha": "7bfcdd71430e2d145dbf2a246a9328a6a62b2b6c",
+          "message": "Add guards for undefined event target",
+          "issues": [
+            "1961"
+          ]
+        },
+        {
+          "type": "security",
+          "sha": "55bc508ba6f1a7a33a35661a8c679b9aab0999a8",
+          "message": "mask session replay passwords toggled to text",
+          "issues": [
+            "1975"
+          ]
+        },
+        {
+          "type": "fix",
+          "sha": "21761a5a01c6ca5bd2478f72529030c159dd2675",
+          "message": "start script tracking only when the register API is enabled",
+          "issues": [
+            "1938"
+          ]
+        },
+        {
+          "type": "fix",
+          "sha": "b762fd2f9c0d0a3b8eda1999cdd80077e9fc5ff4",
+          "message": "exclude agent beacon traffic on proxy subpaths",
+          "issues": [
+            "1922"
+          ],
+          "scope": "ajax"
+        },
+        {
+          "type": "enhancement",
+          "sha": "4de1470b60b965ef94e27871307ce080775ffebb",
+          "message": "PageView feature fully switches over to v2",
+          "issues": [
+            "1963"
+          ]
+        },
+        {
+          "type": "fix",
+          "sha": "e79a2e2ef42a6d784f8f58f737301ceca0a79848",
+          "message": "Guard against missing document.body in interactions",
+          "issues": [
+            "1951"
+          ],
+          "scope": "soft-nav"
+        },
+        {
+          "type": "feat",
+          "sha": "51634f0f87a1f9fd7c58eb660b03edf14a242287",
+          "message": "Add ability to report long inflight AjaxRequests",
+          "issues": [
+            "1935"
+          ]
+        }
+      ],
+      "version": "1.326.0",
+      "language": "JAVASCRIPT",
+      "artifactName": "@newrelic/browser-agent",
+      "id": "628ae989-f78e-4aef-bc32-db1742b98566",
+      "createTime": "2026-12-30T18:49:53.403Z"
+    },
+    {
+      "changes": [
+        {
+          "type": "fix",
           "sha": "d386512978ffe5cba97e89419d10b5c4cd26e18a",
           "message": "make release publishing re-runnable and CDN verification robust",
           "issues": [
@@ -4468,5 +4535,5 @@
       "createTime": "2023-05-08T21:11:35.144Z"
     }
   ],
-  "updateTime": "2026-12-08T20:37:49.310Z"
+  "updateTime": "2026-12-30T18:49:53.403Z"
 }

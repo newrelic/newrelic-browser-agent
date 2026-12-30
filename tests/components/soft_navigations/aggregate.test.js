@@ -5,6 +5,8 @@ import { Harvester } from '../../../src/common/harvest/harvester'
 import * as loadTimeModule from '../../../src/common/vitals/load-time'
 import { INTERACTION_STATUS, NO_LONG_TASK_WINDOW, POPSTATE_MERGE_WINDOW, POPSTATE_TRIGGER } from '../../../src/features/soft_navigations/constants'
 import { AJAX_ID } from '../../../src/features/ajax/constants'
+import { Interaction } from '../../../src/features/soft_navigations/aggregate/interaction'
+import { AjaxNode } from '../../../src/features/soft_navigations/aggregate/ajax-node'
 
 let mainAgent
 
@@ -507,6 +509,59 @@ describe('obfuscation checks should preserve keys and system values', () => {
     expect(browserInteraction.type).toBe('interaction')
     const checkChildren = (expectedObject) => expect(browserInteraction.children).toEqual(expect.arrayContaining([expect.objectContaining(expectedObject)]))
     checkChildren({ key: 'sensitiveFoo', value: 'OBFUSCATEDFooValue' })
+  })
+})
+
+describe('serialized payload shares one string table across all nodes', () => {
+  const stringAttributes = node => Object.fromEntries(node.children.filter(c => c.type === 'stringAttribute').map(c => [c.key, c.value]))
+  const createInteraction = (start, oldURL, newURL) => {
+    const ixn = new Interaction('click', start, undefined, oldURL)
+    ixn.newURL = newURL
+    ixn.end = start + 100
+    return ixn
+  }
+  const createAjaxNode = (overrides) => new AjaxNode({ method: 'GET', status: 200, domain: 'example.com', requestSize: 0, responseSize: 5, type: 'fetch', startTime: 1010, endTime: 1020, [AJAX_ID]: overrides.path, ...overrides })
+  const serializeAndDecode = (interactions, jsAttributes = {}) => {
+    const agentRef = Object.assign(Object.create(softNavAggregate.agentRef), { info: { ...softNavAggregate.agentRef.info, jsAttributes } })
+    return qp.decode(softNavAggregate.serializer.call({ agentRef, interactionObfuscator: softNavAggregate.interactionObfuscator, ajaxObfuscator: softNavAggregate.ajaxObfuscator }, interactions))
+  }
+
+  test('repeated attribute values and urls decode correctly in 2nd+ interactions', () => {
+    const jsAttributes = { 'enduser.id': 'jdoe', customer: 'acme', professional: 'jdoe' } // 2 attributes with the same value => the later one is a back-reference
+    const decoded = serializeAndDecode([
+      createInteraction(1000, 'https://example.com/a', 'https://example.com/a'), // no url change => newURL is a back-reference to oldURL
+      createInteraction(2000, 'https://example.com/a', 'https://example.com/b'),
+      createInteraction(3000, 'https://example.com/b', 'https://example.com/b')
+    ], jsAttributes)
+
+    expect(decoded).toHaveLength(3)
+    decoded.forEach(ixn => expect(stringAttributes(ixn)).toEqual(jsAttributes))
+    expect(decoded.map(ixn => [ixn.oldURL, ixn.newURL])).toEqual([
+      ['https://example.com/a', 'https://example.com/a'],
+      ['https://example.com/a', 'https://example.com/b'],
+      ['https://example.com/b', 'https://example.com/b']
+    ])
+  })
+
+  test('repeated strings inside ajax child nodes decode correctly and never pick up a sibling\'s payload', () => {
+    const first = createInteraction(1000, 'https://example.com/a', 'https://example.com/b')
+    first.addChild(createAjaxNode({ path: '/failing', status: 500, requestBody: 'FAILING-BODY', responseBody: 'FAILING-RESPONSE' }))
+    first.addChild(createAjaxNode({ path: '/same', gql: { operationName: 'same', operationType: 'same', operationFramework: 'GraphQL' } })) // value repeated within the node
+    first.addChild(createAjaxNode({ path: '/plain' }))
+    const second = createInteraction(2000, 'https://example.com/b', 'https://example.com/c')
+    second.addChild(createAjaxNode({ path: '/same', gql: { operationName: 'again', operationType: 'again', operationFramework: 'GraphQL' } }))
+
+    const decoded = serializeAndDecode([first, second])
+
+    const ajaxChildren = ixn => ixn.children.filter(c => c.type === 'ajax')
+    const [failing, same, plain] = ajaxChildren(decoded[0])
+    expect(failing.path).toBe('/failing')
+    expect(stringAttributes(failing)).toEqual({ [AJAX_ID]: '/failing', requestBody: 'FAILING-BODY', responseBody: 'FAILING-RESPONSE' })
+    expect(same.path).toBe('/same')
+    expect(stringAttributes(same)).toEqual({ operationName: 'same', operationType: 'same', operationFramework: 'GraphQL', [AJAX_ID]: '/same' })
+    expect(plain.path).toBe('/plain')
+    expect(stringAttributes(plain)).toEqual({ [AJAX_ID]: '/plain' })
+    expect(stringAttributes(ajaxChildren(decoded[1])[0])).toEqual({ operationName: 'again', operationType: 'again', operationFramework: 'GraphQL', [AJAX_ID]: '/same' })
   })
 })
 

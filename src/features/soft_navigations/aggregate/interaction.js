@@ -136,11 +136,12 @@ export class Interaction extends BelNode {
    * @param {Agent} agentRef Pass in the agent reference directly so that the event itself doesnt need to store the pointers and ruin the evaluation of the event size by including unused object references.
    * @param {Obfuscator} interactionObfuscator Obfuscator for BrowserInteraction event type
    * @param {Obfuscator} ajaxObfuscator Obfuscator for AjaxRequest event type (passed to child AjaxNodes)
+   * @param {Function} [stringTable] The string table (see getAddStringContext) shared by every node of the payload being built. The decoder resolves string back-references against one table for the whole payload, so this must be the same table across all interactions and their children. When omitted, a new table is created for this interaction and its children only.
    * @returns {String} A string that is the serialized representation of this interaction.
    */
-  serialize (firstStartTimeOfPayload, agentRef, interactionObfuscator, ajaxObfuscator) {
+  serialize (firstStartTimeOfPayload, agentRef, interactionObfuscator, ajaxObfuscator, stringTable = getAddStringContext()) {
     const isFirstIxnOfPayload = firstStartTimeOfPayload === undefined
-    const { addString, addStringRaw } = createStringAdders(getAddStringContext, interactionObfuscator)
+    const { addString, addStringRaw } = createStringAdders(() => stringTable, interactionObfuscator)
     const nodeList = []
     let ixnType
     if (this.trigger === IPL_TRIGGER_NAME) ixnType = INTERACTION_TYPE.INITIAL_PAGE_LOAD
@@ -173,7 +174,7 @@ export class Interaction extends BelNode {
     /* Querypack encoder+decoder quirkiness:
        - If first ixn node of payload is being processed, its children's start time must be offset by this node's start. (firstStartTime should be undefined.)
        - Else for subsequent ixns in the same payload, we go back to using that first ixn node's start to offset their children's start. */
-    this.children.forEach(node => allAttachedNodes.push(node.serialize(isFirstIxnOfPayload ? this.start : firstStartTimeOfPayload, agentRef, ajaxObfuscator))) // recursively add the serialized string of every child of this (ixn) bel node
+    this.children.forEach(node => allAttachedNodes.push(node.serialize(isFirstIxnOfPayload ? this.start : firstStartTimeOfPayload, agentRef, ajaxObfuscator, stringTable))) // recursively add the serialized string of every child of this (ixn) bel node
 
     fields[1] = numeric(allAttachedNodes.length)
     nodeList.push(fields)

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Several interactions in one harvest, with repeated string values</title>
+    {init}
+    {config}
+    {loader}
+  </head>
+  <body>
+    <div>Sets two attributes to the same value and creates several saved interactions (no url change), each with ajax calls.</div>
+    <script type="text/javascript">
+      newrelic.setCustomAttribute('customer', 'acme')
+      newrelic.setUserId('jdoe')
+      newrelic.setCustomAttribute('professional', 'jdoe')
+
+      ;(async function () {
+        for (let i = 1; i <= 3; i++) {
+          const ixn = newrelic.interaction().setName('interaction' + i)
+          await Promise.all([fetch('/json'), fetch('/json?n=' + i)]) // the ajax calls start and finish while the interaction is open
+          ixn.save().end()
+        }
+      })()
+    </script>
+  </body>
+</html>

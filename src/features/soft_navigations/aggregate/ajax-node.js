@@ -45,8 +45,16 @@ export class AjaxNode extends BelNode {
     } else this.callbackEnd = this.end // if no long task was observed, callbackEnd is the same as end
   }
 
-  serialize (parentStartTimestamp, agentRef, ajaxObfuscator) {
-    const { addString, addStringRaw, addStringWithTruncation } = createStringAdders(getAddStringContext, ajaxObfuscator)
+  /**
+   * Serializes (BEL) this ajax node for transmission as a child of an interaction.
+   * @param {Number} parentStartTimestamp timestamp that this node's start is relative to
+   * @param {Agent} agentRef
+   * @param {Obfuscator} ajaxObfuscator Obfuscator for AjaxRequest event type
+   * @param {Function} [stringTable] The string table (see getAddStringContext) shared by every node of the payload being built, so that string back-references resolve correctly when decoded. When omitted, a new table is created for this node alone.
+   * @returns {String} A string that is the serialized representation of this node.
+   */
+  serialize (parentStartTimestamp, agentRef, ajaxObfuscator, stringTable = getAddStringContext()) {
+    const { addString, addStringRaw, addStringWithTruncation } = createStringAdders(() => stringTable, ajaxObfuscator)
 
     const nodeList = []
 

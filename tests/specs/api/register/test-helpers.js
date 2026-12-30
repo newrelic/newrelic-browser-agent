@@ -1,7 +1,7 @@
 import { testAjaxEventsRequest, testErrorsRequest, testInsRequest, testInteractionEventsRequest, testLogsRequest, testMFEAjaxEventsRequest, testMFEErrorsRequest, testMFEInsRequest, testRumRequest, testConnectRequest } from '../../../../tools/testing-server/utils/expect-tests'
 import { connectResponse } from '../../../../tools/testing-server/constants'
 import { LOGGING_MODE } from '../../../../src/features/logging/constants'
-import { SUPPORTS_REGISTERED_ENTITIES } from '../../../../src/common/constants/agent-constants'
+import { SUPPORTS_REGISTERED_ENTITIES } from '../../../../src/common/constants/aggregate-constants'
 import { FEATURE_NAMES } from '../../../../src/loaders/features/features'
 
 /**

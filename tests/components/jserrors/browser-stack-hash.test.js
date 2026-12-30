@@ -1,6 +1,7 @@
 import { stringHashCode } from '../../../src/features/jserrors/aggregate/string-hash-code'
 import { Instrument as JsErrors } from '../../../src/features/jserrors/instrument'
-import { SESSION_EVENTS, SESSION_EVENT_TYPES } from '../../../src/common/session/constants'
+import { SESSION_EVENTS } from '../../../src/common/session/constants'
+import { SESSION_EVENT_TYPES } from '../../../src/common/constants/aggregate-constants'
 import { resetAgent, setupAgent } from '../setup-agent'
 
 let mainAgent

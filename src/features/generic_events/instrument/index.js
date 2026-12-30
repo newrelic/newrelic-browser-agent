@@ -14,7 +14,7 @@ import { setupRecordCustomEventAPI } from '../../../loaders/api/recordCustomEven
 import { setupRegisterAPI } from '../../../loaders/api/register'
 import { setupMeasureAPI } from '../../../loaders/api/measure'
 import { InstrumentBase } from '../../utils/instrument-base'
-import { FEATURE_NAME, OBSERVED_EVENTS, OBSERVED_WINDOW_EVENTS } from '../constants'
+import { FEATURE_NAME, OBSERVED_WINDOW_EVENTS } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { wrapHistory } from '../../../common/wrap/wrap-history'
 import { wrapFetch } from '../../../common/wrap/wrap-fetch'
@@ -22,6 +22,8 @@ import { wrapXhr } from '../../../common/wrap/wrap-xhr'
 import { parseUrl } from '../../../common/url/parse-url'
 import { extractUrl } from '../../../common/url/extract-url'
 import { wrapWebSocket } from '../../../common/wrap/wrap-websocket'
+
+export const OBSERVED_EVENTS = ['auxclick', 'click', 'copy', 'keydown', 'paste', 'scrollend']
 
 export class Instrument extends InstrumentBase {
   static featureName = FEATURE_NAME

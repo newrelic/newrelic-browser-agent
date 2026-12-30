@@ -1,5 +1,5 @@
 import { Recorder } from '../../../../../src/features/session_replay/shared/recorder'
-import { RRWEB_EVENT_TYPES } from '../../../../../src/features/session_replay/constants'
+import { RRWEB_EVENT_TYPES } from '../../../../../src/features/session_replay/aggregate/constants'
 import { SUPPORTABILITY_METRIC_CHANNEL } from '../../../../../src/features/metrics/constants'
 import { FEATURE_NAMES } from '../../../../../src/loaders/features/features'
 import { handle } from '../../../../../src/common/event-emitter/handle'

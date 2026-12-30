@@ -8,7 +8,7 @@ import { EventBuffer } from '../../../../src/features/utils/event-buffer'
 import { EventAggregator } from '../../../../src/common/aggregate/event-aggregator'
 import { Aggregate as PVEAggregate } from '../../../../src/features/page_view_event/aggregate/index'
 import { ee } from '../../../../src/common/event-emitter/contextual-ee'
-import { IDEAL_PAYLOAD_SIZE, MIN_EARLY_HARVEST_INTERVAL, EARLY_HARVEST_BYPASS_SIZE } from '../../../../src/common/constants/agent-constants'
+import { IDEAL_PAYLOAD_SIZE, MIN_EARLY_HARVEST_INTERVAL, EARLY_HARVEST_BYPASS_SIZE } from '../../../../src/common/constants/aggregate-constants'
 
 jest.enableAutomock()
 jest.unmock('../../../../src/features/utils/aggregate-base')

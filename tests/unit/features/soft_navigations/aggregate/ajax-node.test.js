@@ -1,5 +1,5 @@
 import { Obfuscator } from '../../../../../src/common/util/obfuscate'
-import { AJAX_ID } from '../../../../../src/features/ajax/constants'
+import { AJAX_ID } from '../../../../../src/features/ajax/aggregate/constants'
 
 jest.enableAutomock()
 jest.unmock('../../../../../src/features/soft_navigations/aggregate/ajax-node')

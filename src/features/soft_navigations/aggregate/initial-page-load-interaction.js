@@ -7,7 +7,7 @@ import { Interaction } from './interaction'
 import { numeric } from '../../../common/serialize/bel-serializer'
 import { firstPaint } from '../../../common/vitals/first-paint'
 import { firstContentfulPaint } from '../../../common/vitals/first-contentful-paint'
-import { IPL_TRIGGER_NAME } from '../constants'
+import { IPL_TRIGGER_NAME } from './constants'
 
 export class InitialPageLoadInteraction extends Interaction {
   constructor (agentRef) {

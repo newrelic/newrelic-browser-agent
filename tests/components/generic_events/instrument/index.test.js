@@ -1,7 +1,6 @@
-import { Instrument as GenericEvents } from '../../../../src/features/generic_events/instrument'
+import { Instrument as GenericEvents, OBSERVED_EVENTS } from '../../../../src/features/generic_events/instrument'
 import * as handleModule from '../../../../src/common/event-emitter/handle'
 import { setupAgent } from '../../setup-agent'
-import { OBSERVED_EVENTS } from '../../../../src/features/generic_events/constants'
 import { FEATURE_NAMES } from '../../../../src/loaders/features/features'
 import { globalScope } from '../../../../src/common/constants/runtime'
 

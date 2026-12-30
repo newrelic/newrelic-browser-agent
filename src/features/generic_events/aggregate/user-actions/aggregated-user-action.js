@@ -2,8 +2,10 @@
  * Copyright 2020-2026 New Relic, Inc. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { RAGE_CLICK_THRESHOLD_EVENTS, RAGE_CLICK_THRESHOLD_MS } from '../../constants'
 import { cleanURL } from '../../../../common/url/clean-url'
+
+export const RAGE_CLICK_THRESHOLD_EVENTS = 4
+export const RAGE_CLICK_THRESHOLD_MS = 1000
 
 export class AggregatedUserAction {
   constructor (evt, selectorInfo) {

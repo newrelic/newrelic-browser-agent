@@ -4,7 +4,7 @@
  */
 import { record as recorder } from '@newrelic/rrweb'
 import { stringify } from '../../../common/util/stringify'
-import { AVG_COMPRESSION, CHECKOUT_MS, QUERY_PARAM_PADDING, RRWEB_EVENT_TYPES } from '../constants'
+import { QUERY_PARAM_PADDING, RRWEB_EVENT_TYPES } from '../aggregate/constants'
 import { RecorderEvents } from './recorder-events'
 import { MODE } from '../../../common/session/constants'
 import { stylesheetEvaluator } from './stylesheet-evaluator'
@@ -12,12 +12,16 @@ import { handle } from '../../../common/event-emitter/handle'
 import { SUPPORTABILITY_METRIC_CHANNEL } from '../../metrics/constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { customMasker } from './utils'
-import { IDEAL_PAYLOAD_SIZE, SESSION_ERROR } from '../../../common/constants/agent-constants'
+import { SESSION_ERROR } from '../../../common/constants/agent-constants'
+import { IDEAL_PAYLOAD_SIZE } from '../../../common/constants/aggregate-constants'
 import { warn } from '../../../common/util/console'
 import { single } from '../../../common/util/invoke'
 import { registerHandler } from '../../../common/event-emitter/register-handler'
 
 const RRWEB_DATA_CHANNEL = 'rrweb-data'
+const AVG_COMPRESSION = 0.12
+/** Interval between forcing new full snapshots -- 15 seconds in error mode (x2), 5 minutes in full mode */
+const CHECKOUT_MS = { [MODE.ERROR]: 15000, [MODE.FULL]: 300000, [MODE.OFF]: 0 }
 
 export class Recorder {
   /** flag that if true, blocks events from being "stored".  Only set to true when a full snapshot has incomplete nodes (only stylesheets ATM) */

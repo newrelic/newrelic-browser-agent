@@ -14,11 +14,6 @@ export const SESSION_EVENTS = {
   UPDATE: 'session-update'
 }
 
-export const SESSION_EVENT_TYPES = {
-  SAME_TAB: 'same-tab',
-  CROSS_TAB: 'cross-tab'
-}
-
 export const MODE = {
   OFF: 0,
   FULL: 1,

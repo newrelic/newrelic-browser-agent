@@ -5,7 +5,8 @@ import * as handleModule from '../../../src/common/event-emitter/handle'
 import { Instrument as Ajax } from '../../../src/features/ajax/instrument'
 import { resetAgent, setupAgent } from '../setup-agent'
 import { EventContext } from '../../../src/common/event-emitter/event-context'
-import { AJAX_ID, CAPTURE_PAYLOAD_SETTINGS } from '../../../src/features/ajax/constants'
+import { CAPTURE_PAYLOAD_SETTINGS } from '../../../src/features/ajax/constants'
+import { AJAX_ID } from '../../../src/features/ajax/aggregate/constants'
 
 const ajaxArguments = [
   { // params

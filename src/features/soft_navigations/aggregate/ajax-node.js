@@ -7,8 +7,8 @@ import { createStringAdders } from '../../../common/payloads/payloads'
 import { handle } from '../../../common/event-emitter/handle'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { SUPPORTABILITY_METRIC_CHANNEL } from '../../metrics/constants'
-import { AJAX_ID, AJAX_STATUS_REASON } from '../../ajax/constants'
-import { NODE_TYPE } from '../constants'
+import { AJAX_ID, AJAX_STATUS_REASON } from '../../ajax/aggregate/constants'
+import { NODE_TYPE } from './constants'
 import { BelNode } from './bel-node'
 
 export class AjaxNode extends BelNode {

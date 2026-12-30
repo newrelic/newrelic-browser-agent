@@ -1,5 +1,5 @@
 import { AggregatedUserAction } from '../../../../../../src/features/generic_events/aggregate/user-actions/aggregated-user-action'
-import { RAGE_CLICK_THRESHOLD_EVENTS, RAGE_CLICK_THRESHOLD_MS } from '../../../../../../src/features/generic_events/constants'
+import { RAGE_CLICK_THRESHOLD_EVENTS, RAGE_CLICK_THRESHOLD_MS } from '../../../../../../src/features/generic_events/aggregate/constants'
 
 describe('AggregatedUserAction', () => {
   let evt

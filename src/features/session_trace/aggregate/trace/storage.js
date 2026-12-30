@@ -6,7 +6,7 @@ import { MODE } from '../../../../common/session/constants'
 import { now } from '../../../../common/timing/now'
 import { parseUrl } from '../../../../common/url/parse-url'
 import { eventOrigin } from '../../../../common/util/event-origin'
-import { ERROR_MODE_SECONDS_WINDOW, MAX_NODES_PER_HARVEST } from '../../constants'
+import { ERROR_MODE_SECONDS_WINDOW, MAX_NODES_PER_HARVEST } from '../constants'
 import { TraceNode } from './node'
 import { evtName } from './utils'
 

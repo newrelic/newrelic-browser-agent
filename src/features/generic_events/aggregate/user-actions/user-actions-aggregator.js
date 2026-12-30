@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { analyzeElemPath } from '../../../../common/dom/selector-path'
-import { FRUSTRATION_TIMEOUT_MS, OBSERVED_WINDOW_EVENTS } from '../../constants'
+import { OBSERVED_WINDOW_EVENTS } from '../../constants'
+import { FRUSTRATION_TIMEOUT_MS } from '../constants'
 import { AggregatedUserAction } from './aggregated-user-action'
 import { Timer } from '../../../../common/timer/timer'
 import { gosNREUMOriginals } from '../../../../common/window/nreum'

@@ -4,7 +4,8 @@
  */
 import { stringify } from '../../../common/util/stringify'
 import { cleanURL } from '../../../common/url/clean-url'
-import { FEATURE_NAME, RESERVED_EVENT_TYPES } from '../constants'
+import { FEATURE_NAME } from '../constants'
+import { RESERVED_EVENT_TYPES } from './constants'
 import { globalScope, initialLocation, isBrowserScope } from '../../../common/constants/runtime'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { warn } from '../../../common/util/console'

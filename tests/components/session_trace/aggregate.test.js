@@ -1,7 +1,7 @@
 import { Instrument as SessionTrace } from '../../../src/features/session_trace/instrument'
 import { resetAgent, setupAgent } from '../setup-agent'
 import { MODE } from '../../../src/common/session/constants'
-import { ERROR_MODE_SECONDS_WINDOW, MAX_NODES_PER_HARVEST } from '../../../src/features/session_trace/constants'
+import { ERROR_MODE_SECONDS_WINDOW, MAX_NODES_PER_HARVEST } from '../../../src/features/session_trace/aggregate/constants'
 import { EventBuffer } from '../../../src/features/utils/event-buffer'
 
 let mainAgent

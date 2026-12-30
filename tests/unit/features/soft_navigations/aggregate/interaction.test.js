@@ -1,5 +1,5 @@
 import { Interaction } from '../../../../../src/features/soft_navigations/aggregate/interaction'
-import { INTERACTION_STATUS } from '../../../../../src/features/soft_navigations/constants'
+import { INTERACTION_STATUS } from '../../../../../src/features/soft_navigations/aggregate/constants'
 import { Obfuscator } from '../../../../../src/common/util/obfuscate'
 
 const fakeAgent = {

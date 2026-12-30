@@ -1,6 +1,6 @@
 import { Instrument as SoftNav } from '../../../src/features/soft_navigations/instrument'
 import { resetAgent, setupAgent } from '../setup-agent'
-import { AJAX_ID } from '../../../src/features/ajax/constants'
+import { AJAX_ID } from '../../../src/features/ajax/aggregate/constants'
 
 import querypack from '@newrelic/nr-querypack'
 

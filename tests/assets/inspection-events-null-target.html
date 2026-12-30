@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!--
+  Copyright 2020 New Relic Corporation.
+  PDX-License-Identifier: Apache-2.0
+-->
+<html>
+<head>
+  <title>Inspection events - null target</title>
+  <script>
+    /*
+     * The agent registers its window lifecycle listeners while the document is still loading. Capture those
+     * listeners here (before the loader runs) so the test can later invoke them with an event that has no target,
+     * which cannot be produced through a real dispatchEvent call.
+     */
+    window.capturedListeners = { popstate: [], DOMContentLoaded: [], load: [] }
+    window.windowEvents = []
+    window.nullTargetErrors = []
+
+    function capture (scope) {
+      const original = scope.addEventListener
+      scope.addEventListener = function (type, listener) {
+        if (window.capturedListeners[type] && typeof listener === 'function') window.capturedListeners[type].push(listener)
+        return original.apply(this, arguments)
+      }
+    }
+    capture(window)
+    capture(document)
+
+    window.addEventListener('newrelic', ({ detail }) => {
+      if (detail && detail.type === 'window') window.windowEvents.push(detail)
+    })
+
+    window.invokeWithNullTarget = function () {
+      window.windowEvents = []
+      Object.keys(window.capturedListeners).forEach(type => {
+        window.capturedListeners[type].forEach(listener => {
+          try {
+            listener({ type, timeStamp: 1234, target: null })
+          } catch (err) {
+            window.nullTargetErrors.push(type + ': ' + err.message)
+          }
+        })
+      })
+    }
+  </script>
+  {init} {config} {loader}
+</head>
+
+<body>
+  This page is used to invoke the agent's window lifecycle listeners with events that have no target.
+</body>
+</html>

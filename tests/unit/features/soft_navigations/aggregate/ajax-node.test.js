@@ -4,6 +4,7 @@ import { AJAX_ID } from '../../../../../src/features/ajax/constants'
 jest.enableAutomock()
 jest.unmock('../../../../../src/features/soft_navigations/aggregate/ajax-node')
 jest.unmock('../../../../../src/features/soft_navigations/aggregate/bel-node')
+jest.unmock('../../../../../src/common/serialize/ajax-bel')
 jest.unmock('../../../../../src/common/serialize/bel-serializer')
 jest.unmock('../../../../../src/common/util/obfuscate')
 jest.unmock('../../../../../src/common/payloads/payloads')
@@ -88,6 +89,21 @@ test('Ajax serialize output is correct', () => {
   expect(ajn.serialize(0, someAgent)).toEqual("2,4,sg,sg,,,'POST,5p,'google.com,'/,3f,co,1,'1,'some_span_id,'some_trace_id,lx;5,'operationName,'Anonymous;5,'operationType,'QUERY;5,'operationFramework,'GraphQL;5,'ajaxRequest.id,'1234")
   // The start (and end) timestamp should translate based on "parent" timestamp passed in:
   expect(ajn.serialize(512, someAgent)).toEqual("2,4,e8,sg,,,'POST,5p,'google.com,'/,3f,co,1,'1,'some_span_id,'some_trace_id,lx;5,'operationName,'Anonymous;5,'operationType,'QUERY;5,'operationFramework,'GraphQL;5,'ajaxRequest.id,'1234")
+})
+
+test('Ajax nodes serialized with a shared string table reference strings added by earlier nodes', () => {
+  const { getAddStringContext } = require('../../../../../src/common/serialize/bel-serializer')
+  const stringTable = getAddStringContext()
+
+  const first = new AjaxNode(someAjaxEvent).serialize(0, someAgent, undefined, stringTable)
+  const second = new AjaxNode({ ...someAjaxEvent, [AJAX_ID]: '5678' }).serialize(0, someAgent, undefined, stringTable)
+  expect(first).toContain("'google.com")
+  expect(second).not.toContain("'google.com") // already in the shared table, so it is sent as a back-reference
+  expect(second).toContain("'5678") // new string, so it is added to the table
+
+  // without a shared table, each node gets its own, so nothing is back-referenced across nodes
+  expect(new AjaxNode(someAjaxEvent).serialize(0, someAgent)).toContain("'google.com")
+  expect(new AjaxNode(someAjaxEvent).serialize(0, someAgent)).toContain("'google.com")
 })
 
 test('Ajax serialize output includes the statusReason attribute for an unresolved request', () => {

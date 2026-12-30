@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { handle } from '../../../common/event-emitter/handle'
+import { getAddStringContext } from '../../../common/serialize/bel-serializer'
 import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { webdriverDetected } from '../../../common/util/webdriver-detection'
 import { warn } from '../../../common/util/console'
@@ -92,8 +93,12 @@ export class Aggregate extends AggregateBase {
     // In order to accurately portray the real start & end times of the 2nd & onward ixns, we hence need to negatively offset their start timestamps with that of the 1st ixn.
     let firstIxnStartTime
     const serializedIxnList = []
+    /* The payload decoder keeps a single string table for the entire payload, so every interaction and child node in it must add strings to
+       one shared table (in the order they are emitted). A table per node would make back-references in 2nd+ interactions, or in child nodes,
+       resolve to the wrong string once decoded. */
+    const sharedStringTable = getAddStringContext()
     for (const interaction of eventBuffer) {
-      serializedIxnList.push(interaction.serialize(firstIxnStartTime, this.agentRef, this.interactionObfuscator, this.ajaxObfuscator))
+      serializedIxnList.push(interaction.serialize(firstIxnStartTime, this.agentRef, this.interactionObfuscator, this.ajaxObfuscator, sharedStringTable))
       if (firstIxnStartTime === undefined) firstIxnStartTime = Math.floor(interaction.start) // careful not to match or overwrite on 0 value!
     }
     return `bel.7;${serializedIxnList.join(';')}`

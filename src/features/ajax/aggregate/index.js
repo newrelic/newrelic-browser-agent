@@ -6,12 +6,13 @@ import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { stringify } from '../../../common/util/stringify'
 import { handle } from '../../../common/event-emitter/handle'
 import { parseDenyListEntry, setDenyList, shouldCollectEvent } from '../../../common/deny-list/deny-list'
-import { FEATURE_NAME, AJAX_ID, AJAX_STATUS_REASON, AJAX_STATUS_REASONS } from '../constants'
+import { FEATURE_NAME, AJAX_ID, AJAX_STATUS_REASONS } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { AggregateBase } from '../../utils/aggregate-base'
-import { nullable, numeric, getAddStringContext, addCustomAttributes } from '../../../common/serialize/bel-serializer'
+import { numeric, getAddStringContext } from '../../../common/serialize/bel-serializer'
 import { gosNREUMOriginals } from '../../../common/window/nreum'
 import { hasGQLErrors, parseGQL } from './gql'
+import { buildAjaxBelParts } from '../../../common/serialize/ajax-bel'
 import { canCapturePayload, isLikelyHumanReadable, parseQueryString, createStringAdders } from '../../../common/payloads/payloads'
 import { Obfuscator } from '../../../common/util/obfuscate'
 import { getVersion2Attributes, getVersion2DuplicationAttributes, shouldDuplicate, isMfeTarget } from '../../../common/v2/utils'
@@ -296,61 +297,23 @@ export class Aggregate extends AggregateBase {
       const relativeStartTime = event.startTime - firstTimestamp
       if (i === 0) firstTimestamp = event.startTime
 
-      const fields = [
-        numeric(relativeStartTime),
-        numeric(event.endTime - event.startTime),
-        numeric(0), // callbackEnd
-        numeric(0), // no callbackDuration for non-SPA events
-        addStringRaw(event.method),
-        numeric(event.status),
-        addString(event.domain),
-        addString(event.path),
-        numeric(event.requestSize),
-        numeric(event.responseSize),
-        event.type === 'fetch' ? 1 : '',
-        addStringRaw(0), // nodeId
-        nullable(event.spanId, addStringRaw, true) + // guid
-        nullable(event.traceId, addStringRaw, true) + // traceId
-        nullable(event.spanTimestamp, numeric, false) // timestamp
-      ]
-
-      let insert = '2,'
-
       // Since configuration objects (like info) are created new each time they are set, we have to grab the current pointer to the attr object here.
       const jsAttributes = this.agentRef.info.jsAttributes
 
-      // Regular attributes: obfuscate only
-      let regularAttrs = addCustomAttributes({
-        ...(jsAttributes || {}),
-        ...(event.targetAttributes || {}), // used to supply the version 2 attributes, either MFE target or duplication attributes for the main agent app
-        ...(event.gql || {})
-      }, { addKey: addStringRaw, addVal: addString })
+      const { fields, attributes, payloadBytes } = buildAjaxBelParts({ addString, addStringRaw, addStringWithTruncation }, event, {
+        start: relativeStartTime,
+        duration: event.endTime - event.startTime,
+        // callbackEnd and callbackDuration are not tracked for non-SPA events
+        txSize: event.requestSize,
+        rxSize: event.responseSize,
+        requestedWith: event.type === 'fetch' ? 1 : '',
+        nodeId: 0
+      }, jsAttributes)
+      if (payloadBytes) this.reportSupportabilityMetric('Ajax/Events/Payload/Bytes-Added', payloadBytes)
 
-      regularAttrs.push(...addCustomAttributes({
-        [AJAX_ID]: event[AJAX_ID], // all AjaxRequest events should have a unique identifier to allow for easier grouping and analysis in the UI
-        ...(event.statusReason ? { [AJAX_STATUS_REASON]: event.statusReason } : {})
-      }, { addKey: addStringRaw, addVal: addStringRaw }))
-
-      // Payload attributes: obfuscate then truncate
-      const payloadAttrs = addCustomAttributes({
-        ...(event.requestBody ? { requestBody: event.requestBody } : {}),
-        ...(event.requestHeaders ? { requestHeaders: event.requestHeaders } : {}),
-        ...(event.requestQuery ? { requestQuery: event.requestQuery } : {}),
-        ...(event.responseBody ? { responseBody: event.responseBody } : {}),
-        ...(event.responseHeaders ? { responseHeaders: event.responseHeaders } : {})
-      }, { addKey: addStringRaw, addVal: addStringWithTruncation })
-
-      // .length is UTF-16 code units, not true UTF-8 byte size, so this undercounts multi-byte characters -- but it reuses the
-      // already-serialized payloadAttrs strings instead of re-stringifying/byte-counting, which is worth the imprecision here.
-      if (payloadAttrs.length) this.reportSupportabilityMetric('Ajax/Events/Payload/Bytes-Added', payloadAttrs.join(';').length)
-
-      const attrParts = [...regularAttrs, ...payloadAttrs]
-      fields.unshift(numeric(attrParts.length))
-
-      insert += fields.join(',')
-      if (attrParts && attrParts.length > 0) {
-        insert += ';' + attrParts.join(';')
-      }
+      fields[1] = numeric(attributes.length)
+      let insert = fields.join(',')
+      if (attributes.length > 0) insert += ';' + attributes.join(';')
       if ((i + 1) < eventBuffer.length) insert += ';'
 
       payload += insert

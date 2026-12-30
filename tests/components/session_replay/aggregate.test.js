@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { ERROR_DURING_REPLAY } from '../../../src/features/session_replay/constants'
 import { RRWEB_EVENT_TYPES } from '../../../src/features/session_replay/aggregate/constants'
-import { IDEAL_PAYLOAD_SIZE, MAX_PAYLOAD_SIZE } from '../../../src/common/constants/agent-constants'
+import { IDEAL_PAYLOAD_SIZE, MAX_PAYLOAD_SIZE } from '../../../src/common/constants/aggregate-constants'
 import { MODE, SESSION_EVENTS } from '../../../src/common/session/constants'
 import { FEATURE_NAMES } from '../../../src/loaders/features/features'
 import { ee } from '../../../src/common/event-emitter/contextual-ee'

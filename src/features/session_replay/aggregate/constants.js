@@ -2,6 +2,8 @@
  * Copyright 2020-2026 New Relic, Inc. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { SESSION_ABORT_REASONS } from '../../../common/constants/aggregate-constants'
+
 export const RRWEB_EVENT_TYPES = {
   DomContentLoaded: 0,
   Load: 1,
@@ -11,10 +13,7 @@ export const RRWEB_EVENT_TYPES = {
   Custom: 5
 }
 export const ABORT_REASONS = {
-  RESET: {
-    message: 'Session was reset',
-    sm: 'Reset'
-  },
+  ...SESSION_ABORT_REASONS,
   IMPORT: {
     message: 'Recorder failed to import',
     sm: 'Import'
@@ -26,10 +25,6 @@ export const ABORT_REASONS = {
   TOO_BIG: {
     message: 'Payload was too large',
     sm: 'Too-Big'
-  },
-  CROSS_TAB: {
-    message: 'Session Entity was set to OFF on another tab',
-    sm: 'Cross-Tab'
   },
   ENTITLEMENTS: {
     message: 'Session Replay is not allowed and will not be started',

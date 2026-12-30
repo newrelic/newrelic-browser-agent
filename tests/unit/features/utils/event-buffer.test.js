@@ -1,4 +1,4 @@
-import { MAX_PAYLOAD_SIZE } from '../../../../src/common/constants/agent-constants'
+import { MAX_PAYLOAD_SIZE } from '../../../../src/common/constants/aggregate-constants'
 import { EventBuffer } from '../../../../src/features/utils/event-buffer'
 
 let eventBuffer

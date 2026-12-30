@@ -10,8 +10,8 @@ import { FEATURE_NAME, LOGGING_EVENT_EMITTER_CHANNEL, LOG_LEVELS, LOGGING_MODE }
 import { Log } from '../shared/log'
 import { isValidLogLevel } from '../shared/utils'
 import { Obfuscator } from '../../../common/util/obfuscate'
-import { SESSION_EVENT_TYPES, SESSION_EVENTS } from '../../../common/session/constants'
-import { ABORT_REASONS } from '../../session_replay/aggregate/constants'
+import { SESSION_EVENTS } from '../../../common/session/constants'
+import { SESSION_ABORT_REASONS, SESSION_EVENT_TYPES } from '../../../common/constants/aggregate-constants'
 import { canEnableSessionTracking } from '../../utils/feature-gates'
 import { getVersion2Attributes, getVersion2DuplicationAttributes, shouldDuplicate } from '../../../common/v2/utils'
 import { EVENT_TYPES } from '../../../common/constants/events'
@@ -37,12 +37,12 @@ export class Aggregate extends AggregateBase {
 
     // The SessionEntity class can emit a message indicating the session was cleared and reset (expiry, inactivity). This feature must abort and never resume if that occurs.
     this.ee.on(SESSION_EVENTS.RESET, () => {
-      this.abort(ABORT_REASONS.RESET)
+      this.abort(SESSION_ABORT_REASONS.RESET)
     })
     this.ee.on(SESSION_EVENTS.UPDATE, (type, data) => {
       if (this.blocked || type !== SESSION_EVENT_TYPES.CROSS_TAB) return
       // In agent v1.290.0 & under, the logApiMode prop did not yet exist, so need to account for old session state being in-use with just loggingMode off == feature off.
-      if (data.loggingMode === LOGGING_MODE.OFF && (!data.logApiMode || data.logApiMode === LOGGING_MODE.OFF)) this.abort(ABORT_REASONS.CROSS_TAB)
+      if (data.loggingMode === LOGGING_MODE.OFF && (!data.logApiMode || data.logApiMode === LOGGING_MODE.OFF)) this.abort(SESSION_ABORT_REASONS.CROSS_TAB)
       else updateLocalLoggingMode(data.loggingMode, data.logApiMode)
     })
 

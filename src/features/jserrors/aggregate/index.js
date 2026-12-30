@@ -23,7 +23,8 @@ import { getRegisteredTargetsFromFilename, getVersion2Attributes, getVersion2Dup
 import { buildCauseString } from './cause-string'
 import { ShortCircuit } from '../../../common/util/short-circuit'
 import { EVENT_TYPES } from '../../../common/constants/events'
-import { SESSION_EVENTS, SESSION_EVENT_TYPES } from '../../../common/session/constants'
+import { SESSION_EVENTS } from '../../../common/session/constants'
+import { SESSION_EVENT_TYPES } from '../../../common/constants/aggregate-constants'
 
 /**
  * @typedef {import('./compute-stack-trace.js').StackInfo} StackInfo

@@ -2,8 +2,8 @@
  * Copyright 2020-2026 New Relic, Inc. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { addCustomAttributes, nullable, numeric } from '../../../common/serialize/bel-serializer'
-import { AJAX_ID, AJAX_STATUS_REASON } from '../constants'
+import { addCustomAttributes, nullable, numeric } from './bel-serializer'
+import { AJAX_ID, AJAX_STATUS_REASON } from '../../features/ajax/constants'
 
 /** BEL node type id for an ajax node. Matches NODE_TYPE.AJAX in the soft_navigations feature. */
 const AJAX_BEL_NODE_TYPE = 2

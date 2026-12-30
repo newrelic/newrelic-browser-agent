@@ -1,7 +1,7 @@
-import { buildAjaxBelParts } from '../../../../../src/features/ajax/aggregate/serialize-bel'
-import { createStringAdders } from '../../../../../src/common/payloads/payloads'
-import { getAddStringContext } from '../../../../../src/common/serialize/bel-serializer'
-import { AJAX_ID, AJAX_STATUS_REASON } from '../../../../../src/features/ajax/constants'
+import { buildAjaxBelParts } from '../../../../src/common/serialize/ajax-bel'
+import { createStringAdders } from '../../../../src/common/payloads/payloads'
+import { getAddStringContext } from '../../../../src/common/serialize/bel-serializer'
+import { AJAX_ID, AJAX_STATUS_REASON } from '../../../../src/features/ajax/constants'
 
 const event = {
   method: 'POST',

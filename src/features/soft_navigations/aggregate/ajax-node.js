@@ -10,7 +10,7 @@ import { SUPPORTABILITY_METRIC_CHANNEL } from '../../metrics/constants'
 import { AJAX_ID } from '../../ajax/constants'
 import { NODE_TYPE } from '../constants'
 import { BelNode } from './bel-node'
-import { buildAjaxBelParts } from '../../ajax/aggregate/serialize-bel'
+import { buildAjaxBelParts } from '../../../common/serialize/ajax-bel'
 
 export class AjaxNode extends BelNode {
   constructor (ajaxEvent, ajaxContext) {

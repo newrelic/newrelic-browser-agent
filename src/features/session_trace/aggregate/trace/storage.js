@@ -6,9 +6,11 @@ import { MODE } from '../../../../common/session/constants'
 import { now } from '../../../../common/timing/now'
 import { parseUrl } from '../../../../common/url/parse-url'
 import { eventOrigin } from '../../../../common/util/event-origin'
-import { ERROR_MODE_SECONDS_WINDOW, MAX_NODES_PER_HARVEST } from '../constants'
 import { TraceNode } from './node'
 import { evtName } from './utils'
+
+export const MAX_NODES_PER_HARVEST = 1000
+export const ERROR_MODE_SECONDS_WINDOW = 30 * 1000 // sliding window of nodes to track when simply monitoring (but not harvesting) in error mode
 
 const ignoredEvents = {
   // we find that certain events are noisy (and not easily smearable like mousemove) and/or duplicative (like with click vs mousedown/mouseup).

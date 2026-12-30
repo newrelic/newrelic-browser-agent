@@ -4,7 +4,6 @@
  */
 import { registerHandler } from '../../../common/event-emitter/register-handler'
 import { FEATURE_NAME } from '../constants'
-import { ABORT_REASONS } from './constants'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { TraceStorage } from './trace/storage'
 import { obj as encodeObj } from '../../../common/url/encode'
@@ -17,6 +16,12 @@ import { EVENT_TYPES } from '../../../common/constants/events'
 
 /** Reserved room for query param attrs */
 const QUERY_PARAM_PADDING = 5000
+const ABORT_REASONS = {
+  CROSS_TAB: { message: 'Session Entity was set to OFF on another tab' },
+  ENTITLEMENTS: { message: 'Session Trace is not allowed and will not be started' },
+  RESET: { message: 'Session was reset' },
+  SESSION_CHANGED: { message: 'Session identifier changed unexpectedly' }
+}
 export class Aggregate extends AggregateBase {
   static featureName = FEATURE_NAME
 

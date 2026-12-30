@@ -4,7 +4,8 @@ import { Instrument as SoftNav } from '../../../src/features/soft_navigations/in
 import { Harvester } from '../../../src/common/harvest/harvester'
 import * as loadTimeModule from '../../../src/common/vitals/load-time'
 import { POPSTATE_TRIGGER } from '../../../src/features/soft_navigations/constants'
-import { INTERACTION_STATUS, NO_LONG_TASK_WINDOW, POPSTATE_MERGE_WINDOW } from '../../../src/features/soft_navigations/aggregate/constants'
+import { INTERACTION_STATUS, NO_LONG_TASK_WINDOW } from '../../../src/features/soft_navigations/aggregate/constants'
+import { POPSTATE_MERGE_WINDOW } from '../../../src/features/soft_navigations/aggregate'
 import { AJAX_ID } from '../../../src/features/ajax/aggregate/constants'
 
 let mainAgent

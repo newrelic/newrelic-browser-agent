@@ -2,9 +2,6 @@
  * Copyright 2020-2026 New Relic, Inc. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { MODE } from '../../../common/session/constants'
-
-export const AVG_COMPRESSION = 0.12
 export const RRWEB_EVENT_TYPES = {
   DomContentLoaded: 0,
   Load: 1,
@@ -13,8 +10,6 @@ export const RRWEB_EVENT_TYPES = {
   Meta: 4,
   Custom: 5
 }
-/** Interval between forcing new full snapshots -- 15 seconds in error mode (x2), 5 minutes in full mode */
-export const CHECKOUT_MS = { [MODE.ERROR]: 15000, [MODE.FULL]: 300000, [MODE.OFF]: 0 }
 export const ABORT_REASONS = {
   RESET: {
     message: 'Session was reset',

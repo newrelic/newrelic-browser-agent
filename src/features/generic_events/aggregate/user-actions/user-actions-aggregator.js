@@ -4,10 +4,11 @@
  */
 import { analyzeElemPath } from '../../../../common/dom/selector-path'
 import { OBSERVED_WINDOW_EVENTS } from '../../constants'
-import { FRUSTRATION_TIMEOUT_MS } from '../constants'
 import { AggregatedUserAction } from './aggregated-user-action'
 import { Timer } from '../../../../common/timer/timer'
 import { gosNREUMOriginals } from '../../../../common/window/nreum'
+
+const FRUSTRATION_TIMEOUT_MS = 2000
 
 export class UserActionsAggregator {
   /** @type {AggregatedUserAction=} */

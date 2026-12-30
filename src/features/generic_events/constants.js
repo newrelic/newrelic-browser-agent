@@ -6,7 +6,6 @@ import { FEATURE_NAMES } from '../../loaders/features/features'
 
 export const FEATURE_NAME = FEATURE_NAMES.genericEvents
 
-export const OBSERVED_EVENTS = ['auxclick', 'click', 'copy', 'keydown', 'paste', 'scrollend']
 export const OBSERVED_WINDOW_EVENTS = ['focus', 'blur']
 
 export const FEATURE_FLAGS = {

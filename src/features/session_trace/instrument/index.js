@@ -6,16 +6,20 @@ import { handle } from '../../../common/event-emitter/handle'
 import { wrapHistory } from '../../../common/wrap/wrap-history'
 import { wrapEvents } from '../../../common/wrap/wrap-events'
 import { InstrumentBase } from '../../utils/instrument-base'
-import * as CONSTANTS from '../constants'
+import { FEATURE_NAME } from '../constants'
 import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { canEnableSessionTracking } from '../../utils/feature-gates'
 import { now } from '../../../common/timing/now'
 import { setupAddToTraceAPI } from '../../../loaders/api/addToTrace'
 import { setupFinishedAPI } from '../../../loaders/api/finished'
 
-const {
-  BST_RESOURCE, RESOURCE, START, END, FEATURE_NAME, FN_END, FN_START, PUSH_STATE
-} = CONSTANTS
+const BST_RESOURCE = 'bstResource'
+const RESOURCE = 'resource'
+const START = '-start'
+const END = '-end'
+const FN_START = 'fn' + START
+const FN_END = 'fn' + END
+const PUSH_STATE = 'pushState'
 
 export class Instrument extends InstrumentBase {
   static featureName = FEATURE_NAME

@@ -11,11 +11,13 @@ import { FEATURE_NAMES } from '../../../loaders/features/features'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { Obfuscator } from '../../../common/util/obfuscate'
 import { FEATURE_NAME, INTERACTION_TRIGGERS, POPSTATE_TRIGGER } from '../constants'
-import { API_TRIGGER_NAME, INTERACTION_STATUS, IPL_TRIGGER_NAME, NO_LONG_TASK_WINDOW, POPSTATE_MERGE_WINDOW } from './constants'
+import { API_TRIGGER_NAME, INTERACTION_STATUS, IPL_TRIGGER_NAME, NO_LONG_TASK_WINDOW } from './constants'
 import { AjaxNode } from './ajax-node'
 import { InitialPageLoadInteraction } from './initial-page-load-interaction'
 import { Interaction } from './interaction'
 import { EVENT_TYPES } from '../../../common/constants/events'
+
+export const POPSTATE_MERGE_WINDOW = 500 // "coalesce" (discard) a popstate that happen within this period following an INTERACTION_TRIGGER opening ixn, e.g. click->popstate
 
 export class Aggregate extends AggregateBase {
   static featureName = FEATURE_NAME

@@ -5,7 +5,6 @@
 import { stringify } from '../../../common/util/stringify'
 import { cleanURL } from '../../../common/url/clean-url'
 import { FEATURE_NAME } from '../constants'
-import { RESERVED_EVENT_TYPES } from './constants'
 import { globalScope, initialLocation, isBrowserScope } from '../../../common/constants/runtime'
 import { AggregateBase } from '../../utils/aggregate-base'
 import { warn } from '../../../common/util/console'
@@ -18,6 +17,8 @@ import { isPureObject } from '../../../common/util/type-check'
 import { EVENT_TYPES } from '../../../common/constants/events'
 import { getVersion2Attributes, getVersion2DuplicationAttributes, shouldDuplicate, getRegisteredTargetsFromResourceUrl } from '../../../common/v2/utils'
 import { findCorrelation } from '../../../common/v2/script-tracker'
+
+const RESERVED_EVENT_TYPES = [EVENT_TYPES.PA, EVENT_TYPES.UA, EVENT_TYPES.BP]
 
 export class Aggregate extends AggregateBase {
   static featureName = FEATURE_NAME

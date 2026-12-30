@@ -7,13 +7,19 @@ import { generateUuid } from '../../../common/ids/unique-id'
 import { addCustomAttributes, getAddStringContext, nullable, numeric } from '../../../common/serialize/bel-serializer'
 import { now } from '../../../common/timing/now'
 import { cleanURL } from '../../../common/url/clean-url'
-import { NODE_TYPE, INTERACTION_STATUS, INTERACTION_TYPE, API_TRIGGER_NAME, IPL_TRIGGER_NAME, NO_LONG_TASK_WINDOW } from './constants'
+import { NODE_TYPE, INTERACTION_STATUS, API_TRIGGER_NAME, IPL_TRIGGER_NAME, NO_LONG_TASK_WINDOW } from './constants'
 import { BelNode } from './bel-node'
 import { createStringAdders } from '../../../common/payloads/payloads'
 
 /**
  * link https://github.com/newrelic/nr-querypack/blob/main/schemas/bel/7.qpschema
  **/
+const INTERACTION_TYPE = {
+  INITIAL_PAGE_LOAD: '',
+  ROUTE_CHANGE: 1,
+  UNSPECIFIED: 2
+}
+
 export class Interaction extends BelNode {
   id = generateUuid() // unique id that is serialized and used to link interactions with errors
   initialPageURL = initialLocation
